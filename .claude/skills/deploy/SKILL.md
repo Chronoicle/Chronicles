@@ -17,7 +17,7 @@ a fix + undo file; commit + push every change; update HANDOFF.md after every tas
 
 ## 1. Build (no owner OK needed)
 
-Commit and `git push origin main` locally first; commit only your own files (`git add <paths>`): other sessions or
+Follow README Working together and merge the linked PR first; commit only your own files (`git add <paths>`): other sessions or
 workflow agents may have work in the tree. A new .cpp file needs `cmake .` in `~/LegionCore/build` first (recompiles
 all scripts, ~30 min). Then:
 
