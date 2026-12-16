@@ -19,7 +19,7 @@ These were given in chat and saved as private memory, so a new account does not 
 
 ## 2. Environment
 
-- Repo: `C:\Users\Chr\Documents\GitHub\Chronicles`. Locally `origin` = Chronoicle/Chronicles (push here: `git push origin main`).
+- Repo: `C:\Users\Chr\Documents\GitHub\Chronicles`. Locally `origin` = Chronoicle/Chronicles (follow [Working together](../README.md#working-together) before editing).
   On the server the same repo is `~/LegionCore` with remote `chronicles` (`git pull --ff-only chronicles main`).
   Workflow: edit + commit + push locally, then pull on the server and build there.
 - SSH: `ssh -o BatchMode=yes wow@184.174.37.33 '<cmd>'` (the desktop key `chronicles_windows`, the only key `wow` accepts; root accepts no keys, only the owner's password; fail2ban bans an IP for 1 h after 5 failed SSH logins). Services: `~/start_all.sh` (also @reboot) starts the tmux sessions bnet, world, cdn, status, discord.
@@ -40,7 +40,7 @@ These were given in chat and saved as private memory, so a new account does not 
 
 1. `gh issue view N --comments`, read the report, find the code (`Grep`), check spell/item data (section 6).
 2. Fix the root cause in the shared function (every caller), comment `// ... (#N)` like the surrounding code.
-3. Commit `Claude: <what and why> (Refs #N)` with the attribution line, `git push origin main`.
+3. Commit `Claude: <what and why> (Refs #N)` with the attribution line, push the issue branch and merge via a linked PR before deployment.
 4. Build on the server:
    ```
    test -e ~/DEPLOY.lock && cat ~/DEPLOY.lock   # someone else deploying? then wait / ask

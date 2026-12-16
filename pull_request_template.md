@@ -1,3 +1,8 @@
+Refs #<issue>
+
+- [ ] Confirmed issue owner and checked overlapping work.
+- [ ] Listed affected files, tables or services and test results.
+
 <!--- (**********************************)
       (** Fill in the following fields **)
       (**********************************) --->
