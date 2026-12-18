@@ -32657,6 +32657,7 @@ bool Player::AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore cons
 
             Item* pItem = StoreNewItem(dest, lootItem->item.ItemID, true, lootItem->item.RandomPropertiesID, GuidSet(), lootItem->item.ItemBonus.BonusListIDs, lootItem->item.ItemBonus.Context);
             SendNewItem(pItem, lootItem->count, false, false, broadcast);
+            AutoUseArtifactPowerItem(pItem, lootItem->count);
         }
     }
     if (max_slot > 0)
@@ -32817,6 +32818,8 @@ void Player::StoreLootItem(uint8 lootSlot, Loot* loot)
 
     //AddTrackingQuestIfNeeded(loot->LootSourceGuid);
 	sScriptMgr->OnLootItem(this, newitem, item->count);
+
+    AutoUseArtifactPowerItem(newitem, item->count);
 }
 
 uint8 Player::CalculateTalentsPoints() const
@@ -35373,6 +35376,55 @@ Item* Player::GetArtifactWeapon()
         return artifact;
 
     return nullptr;
+}
+
+// Looted Artifact Power items are used at once, without a cast (#224). Only when the item's on-use spell gives power
+// to the equipped artifact (same checks as Spell::CheckCast); anything else stays in the bags as before.
+void Player::AutoUseArtifactPowerItem(Item* item, uint32 count)
+{
+    if (!item || !count)
+        return;
+
+    Item* artifact = GetArtifactWeapon();
+    if (!artifact)
+        return;
+
+    ArtifactEntry const* artifactEntry = sArtifactStore.LookupEntry(artifact->GetTemplate()->GetArtifactID());
+    if (!artifactEntry)
+        return;
+
+    SpellInfo const* powerSpell = nullptr;
+    for (ItemEffectEntry const* effectData : item->GetTemplate()->Effects)
+    {
+        if (effectData->TriggerType != ITEM_SPELLTRIGGER_ON_USE)
+            continue;
+
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(effectData->SpellID);
+        if (!spellInfo)
+            continue;
+
+        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+        {
+            SpellEffectInfo const* effect = spellInfo->GetEffect(i);
+            if (!effect || (effect->Effect != SPELL_EFFECT_GIVE_ARTIFACT_POWER && effect->Effect != SPELL_EFFECT_GIVE_ARTIFACT_POWER_NO_BONUS))
+                continue;
+
+            if (uint32(effect->MiscValue) != artifactEntry->ArtifactCategoryID)
+                return; // power for another artifact (e.g. the fishing artifact): keep the item
+
+            powerSpell = spellInfo;
+        }
+    }
+
+    if (!powerSpell)
+        return;
+
+    // Triggered (no cast time, cooldown or GCD) but with the cast item, so the item's knowledge level scales the power
+    // and Spell::TakeCastItem uses the item up. One cast per looted item; the stack is destroyed by the last one.
+    uint32 uses = std::min(count, item->GetCount());
+    for (uint32 i = 0; i < uses; ++i)
+        if (CastSpell(this, powerSpell, TriggerCastFlags(TRIGGERED_FULL_MASK & ~TRIGGERED_IGNORE_CAST_ITEM), item) != SPELL_CAST_OK)
+            break;
 }
 
 // Quest artifact power (#192): the equipped artifact, else the first artifact in the bags (a freshly rewarded
