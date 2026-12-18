@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -81,7 +82,11 @@ func run(root string, args []string, test bool) {
 	cfgPath := filepath.Join(exeDir(), configFile)
 	var cfg launcherConfig
 	if b, err := os.ReadFile(cfgPath); err == nil && json.Unmarshal(b, &cfg) == nil && cfg.GameFolder != "" && !test {
-		root = cfg.GameFolder
+		if _, err := os.Stat(cfg.GameFolder); err == nil {
+			root = cfg.GameFolder
+		} else {
+			cfg.GameFolder = "" // a launcher.json copied from another PC (e.g. a Dropbox path): use this folder
+		}
 	}
 	if cfg.LimitMBps < 0 {
 		cfg.LimitMBps = 0
@@ -253,6 +258,9 @@ func run(root string, args []string, test bool) {
 		}
 		if b, err := get("/launcher/status.json", nil); err == nil && json.Unmarshal(b, &status) == nil {
 			eval("setRealm", status)
+		} else if c, err := net.DialTimeout("tcp", net.JoinHostPort(portal, "1119"), 5*time.Second); err == nil {
+			c.Close() // no status.json: the login server answering is enough
+			eval("setRealm", map[string]any{"online": true, "text": "Realm online"})
 		} else {
 			eval("setRealm", map[string]any{"online": false, "text": "Realm offline"})
 		}

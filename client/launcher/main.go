@@ -28,6 +28,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -35,9 +36,9 @@ import (
 	"time"
 )
 
-var server = "http://184.174.37.33:8099" // patch/CDN server (ldflags -X main.server=... to change)
+var server = "https://chronicles-wow.com" // patch/CDN server, Gigahost nginx (ldflags -X main.server=... to change); "" = none: no updates, set portal and play
 
-var portal = "184.174.37.33" // login server for WTF/Config.wtf "SET portal" (ldflags -X main.portal=... to change)
+var portal = "chronicles-wow.com" // login server for WTF/Config.wtf "SET portal" (ldflags -X main.portal=... to change)
 
 var selfUpdates = "yes" // "no" for test builds (-X main.selfUpdates=no): they would replace themselves with the live launcher
 
@@ -50,16 +51,17 @@ const (
 )
 
 type Manifest struct {
-	Build       string `json:"build"`        // build config key
-	Blobs       []Blob `json:"blobs"`        // BLTE files of this build that stock clients do not have, in archive order
-	Exe         string `json:"exe"`          // path of Wow-64_Custom.exe on the server
-	ExeMD5      string `json:"exe_md5"`      // its md5
-	ExeSize     int64  `json:"exe_size"`     // its size (for the progress bar)
-	Launcher    string `json:"launcher"`     // path of the current Launcher.exe on the server
-	LauncherMD5 string `json:"launcher_md5"` // its md5: a different one replaces this launcher
-	Message     string `json:"message"`      // shown to the player, optional
-	Files       []File `json:"files"`        // loose files under Interface/AddOns (older launchers ignore this)
-	Client      string `json:"client"`       // path of client.json, the whole client's files (install, repair)
+	Build       string   `json:"build"`        // build config key
+	Blobs       []Blob   `json:"blobs"`        // BLTE files of this build that stock clients do not have, in archive order
+	Exe         string   `json:"exe"`          // path of Wow-64_Custom.exe on the server
+	ExeMD5      string   `json:"exe_md5"`      // its md5
+	ExeSize     int64    `json:"exe_size"`     // its size (for the progress bar)
+	Launcher    string   `json:"launcher"`     // path of the current Launcher.exe on the server
+	LauncherMD5 string   `json:"launcher_md5"` // its md5: a different one replaces this launcher
+	Message     string   `json:"message"`      // shown to the player, optional
+	Files       []File   `json:"files"`        // loose files under Interface/AddOns (older launchers ignore this)
+	Client      string   `json:"client"`       // path of client.json, the whole client's files (install, repair)
+	Base        []string `json:"base"`         // builds the blobs were made on top of (their root and encoding replace the client's); empty = any
 }
 
 // File is a loose file in the WoW folder, served from /launcher/files/<Path>; downloaded when its md5 differs. The
@@ -93,6 +95,9 @@ func main() {
 // checkLauncher fetches the manifest and, unless testing, replaces this launcher with a newer one (true: that one
 // was started, this one should exit). Errors panic with a message for the player.
 func checkLauncher(test bool) (Manifest, bool) {
+	if server == "" {
+		return Manifest{}, false
+	}
 	say("Checking for updates...")
 	man := fetchManifest()
 	return man, !test && selfUpdates == "yes" && selfUpdate(man)
@@ -105,7 +110,19 @@ func prepare(root string, man Manifest, test bool) {
 	if info.version != baseVersion {
 		panic(fmt.Sprintf("this client is version %q; the server needs %s", info.version, baseVersion))
 	}
+	if server == "" { // no patch server: the client must already be the server's build
+		if _, err := os.Stat(filepath.Join(root, gameExe)); err != nil {
+			panic(gameExe + " is missing: put Launcher.exe in your Chronicles client folder")
+		}
+		setPortal(root)
+		say("Ready to play")
+		progress("", 100)
+		return
+	}
 	needBuild := info.buildKey != man.Build || !configExists(root, man.Build)
+	if needBuild && len(man.Base) > 0 && !slices.Contains(man.Base, info.buildKey) {
+		panic("this client is on build " + info.buildKey + ", which this update was not made for: ask the staff")
+	}
 	needExe := !test && !exeOK(root, man)
 	files := staleFiles(root, man)
 	t := &tracker{start: time.Now()}

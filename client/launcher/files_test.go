@@ -3,10 +3,12 @@ package main
 import (
 	"crypto/md5"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -66,4 +68,46 @@ func TestSetPortal(t *testing.T) {
 			t.Errorf("in %q:\n got %q\nwant %q", c.in, got, c.want)
 		}
 	}
+}
+
+// No patch server (server ""): no manifest is fetched, the client is used as it is, only the portal is set; without
+// the game exe it stops with a message.
+func TestNoServer(t *testing.T) {
+	server, portal = "", "chronicles-wow.com"
+	man, newer := checkLauncher(false)
+	if newer {
+		t.Fatal("a launcher update without a server")
+	}
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, ".build.info"), []byte("Active!DEC:1|Build Key!HEX:16|Version!STRING:0\n1|0123|"+baseVersion), 0644)
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("no panic without " + gameExe)
+			}
+		}()
+		prepare(root, man, false)
+	}()
+	os.WriteFile(filepath.Join(root, gameExe), []byte("exe"), 0644)
+	prepare(root, man, false)
+	if got, _ := os.ReadFile(filepath.Join(root, "WTF", "Config.wtf")); string(got) != "SET portal \"chronicles-wow.com\"\r\nSET textLocale \"enUS\"\r\nSET audioLocale \"enUS\"\r\n" {
+		t.Errorf("Config.wtf: %q", got)
+	}
+}
+
+// An update made on top of one build must not be applied to a client on another (its root and encoding would replace
+// the client's own): prepare refuses before touching anything.
+func TestBaseBuild(t *testing.T) {
+	old := server
+	server = "http://127.0.0.1:1" // never reached: the guard comes first
+	defer func() { server = old }()
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, ".build.info"), []byte("Active!DEC:1|Build Key!HEX:16|Version!STRING:0\n1|0123|"+baseVersion), 0644)
+	man := Manifest{Build: "4567", Base: []string{"89ab"}}
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(fmt.Sprint(r), "not made for") {
+			t.Errorf("want the base build refusal, got %v", r)
+		}
+	}()
+	prepare(root, man, true)
 }
