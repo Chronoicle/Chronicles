@@ -2904,8 +2904,8 @@ void QuestDataStoreMgr::ClearWorldQuest()
 {
     TC_LOG_DEBUG("worldquest", "ClearWorldQuest()");
 
-    CharacterDatabase.Execute("TRUNCATE world_quest;");
-    CharacterDatabase.Execute("TRUNCATE character_queststatus_world;");
+    CharacterDatabase.Execute("DELETE FROM world_quest;");
+    CharacterDatabase.Execute("DELETE FROM character_queststatus_world;");
 
     SessionMap const& sessionAll = sWorld->GetAllSessions();
     for (SessionMap::const_iterator iter = sessionAll.begin(); iter != sessionAll.end(); ++iter)
