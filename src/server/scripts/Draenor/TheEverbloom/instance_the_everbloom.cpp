@@ -3,6 +3,7 @@
 */
 
 #include "the_everbloom.h"
+#include "ScenarioMgr.h"
 
 DoorData const doorData[] =
 {
@@ -63,6 +64,26 @@ public:
                         case DONE:
                             if (auto dulhu = instance->GetCreature(protectorsGUIDconteiner[NPC_DULHU]))
                                 dulhu->SetFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+
+                            // Encounter credit for the keystone objective (criterion 28951 of scenario 430), only in a key and once,
+                            // straight to the scenario: the protectors are not world bosses, so the kill gives none
+                            if (instance->isChallenge())
+                            {
+                                if (Scenario* scenario = sScenarioMgr->GetScenario(instance->GetInstanceId()))
+                                {
+                                    if (scenario->GetScenarioId() == 430)
+                                    {
+                                        Player* reference = nullptr;
+                                        instance->ApplyOnEveryPlayer([&reference](Player* player)
+                                        {
+                                            if (!reference && !player->isGameMaster() && player->CanContact())
+                                                reference = player;
+                                        });
+                                        if (reference)
+                                            scenario->UpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 1757, 0, 0, nullptr, reference);
+                                    }
+                                }
+                            }
                             break;
                     }
                     break;

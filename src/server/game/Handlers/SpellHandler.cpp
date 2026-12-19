@@ -28,6 +28,8 @@
 #include "GameObjectPackets.h"
 #include "SpellAuraEffects.h"
 #include "Chat.h"
+#include "InstanceScript.h"
+#include "MiscPackets.h"
 
 void WorldSession::HandleUseItemOpcode(WorldPackets::Spells::ItemUse& cast)
 {
@@ -565,7 +567,26 @@ void WorldSession::HandleSelfRes(WorldPackets::Spells::SelfRes& packet)
         return;
 
     if (auto spellInfo = sSpellMgr->GetSpellInfo(packet.SpellID))
+    {
+        // A battle resurrection (Use Soulstone) needs a shared charge in a running keystone or boss fight; without one the player keeps the option
+        if (spellInfo->IsBattleResurrection())
+        {
+            if (InstanceScript* instanceScript = _player->GetInstanceScript())
+            {
+                if (!instanceScript->CanUseCombatResurrection())
+                {
+                    WorldPackets::Misc::DisplayGameError display;
+                    display.Error = UIErrors::ERR_SPELL_FAILED_S;
+                    display.Arg.emplace();
+                    display.Arg = 236;
+                    SendPacket(display.Write());
+                    return;
+                }
+            }
+        }
+
         _player->CastSpell(_player, spellInfo, false, nullptr);
+    }
 
     _player->RemoveDynamicValue(PLAYER_DYNAMIC_FIELD_SELF_RES_SPELLS, packet.SpellID);
 }

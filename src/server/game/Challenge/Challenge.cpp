@@ -355,6 +355,9 @@ void Challenge::Start()
 
         _run = true;
 
+        // The party entered during the countdown, before the key ran: send them the battle resurrection charges now
+        GetInstanceScript()->SendCombatResurrectionState();
+
     }, m_Functions.CalculateTime(10 * IN_MILLISECONDS));
 
     _checkStart = false;

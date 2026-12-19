@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "name": "Chronicles",
+  "goal": "Chronicles, a private WoW Legion 7.3.5 realm: match uwow.biz Legion x100, then improve it. Rules and server map are in AGENTS.md, the current state in HANDOFF.md.",
+  "mode": "auto",
+  "autoApprove": true,
+  "language": "en",
+  "lead": {
+    "agent": "claude"
+  },
+  "roles": [],
+  "candidates": [
+    {
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "surface": "terminal",
+      "name": "opus",
+      "notes": "Good at: C++ core and script changes, spell and combat mechanics, binary formats and game data analysis, hard debugging, writing a fix on its own branch.\nCostly: do not give it bulk lookups, simple documentation or web reading.\nDo not give it: anything on the realm (SSH, builds, installs, SQL on the live database, restarts), pushes to main, secrets."
+    },
+    {
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "surface": "terminal",
+      "name": "sonnet",
+      "notes": "Good at: SQL fixes with undo files, quest, creature and loot data work, web research and translating uwow pages, GitHub triage, documentation, tests and tools in Python.\nDo not give it: core architecture changes without a review by another model, anything on the realm (SSH, builds, installs, SQL on the live database, restarts), pushes to main, secrets."
+    },
+    {
+      "agent": "claude",
+      "model": "claude-haiku-5-5",
+      "surface": "terminal",
+      "name": "haiku",
+      "notes": "Good at: quick lookups (IDs, searching the repo, summarizing long logs with the compact-logs skill), checking a list of IDs against files, mechanical edits in one or two files.\nDo not give it: design decisions, C++ changes, reviews, anything on the realm, pushes to main, secrets."
+    },
+    {
+      "agent": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "surface": "terminal",
+      "name": "gpt",
+      "notes": "Good at: an independent second review of a diff or plan written by a Claude model (skill review-core-change), finding bugs the author missed, a second opinion on a design.\nRuns its own commands in PowerShell.\nDo not give it: anything on the realm (SSH, builds, installs, SQL on the live database, restarts), pushes to main, secrets."
+    }
+  ]
+}

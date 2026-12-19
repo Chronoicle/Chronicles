@@ -10795,6 +10795,9 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
                 HandleStatModifier(UNIT_MOD_STAT_STRENGTH, BASE_VALUE, float(val), apply);
                 HandleStatModifier(UNIT_MOD_STAT_INTELLECT, BASE_VALUE, float(val), apply);
                 break;
+            case ITEM_MOD_EXTRA_ARMOR:
+                HandleStatModifier(UNIT_MOD_ARMOR, TOTAL_VALUE, float(val), apply);
+                break;
         }
     }
 
@@ -25423,7 +25426,7 @@ void Player::ResurectUsingRequestData()
     {
         if (InstanceScript* instanceScript = GetInstanceScript())
         {
-            if (instanceScript->IsEncounterInProgress())
+            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallengeRunning()) // a running keystone uses charges on trash too
             {
                 if (instanceScript->CanUseCombatResurrection())
                     instanceScript->ConsumeCombatResurrectionCharge();
@@ -27012,6 +27015,7 @@ void Player::PetSpellInitialize()
         {
             WorldPackets::PetPackets::Spells::Cooldown cooldowns;
             cooldowns.SpellID = itr->first;
+            cooldowns.Duration = (itr->second > curTime) ? (itr->second - curTime) * IN_MILLISECONDS : 0; // without it the client shows the spell ready
             spellsMessage.Cooldowns.push_back(cooldowns);
         }
     }
@@ -28722,8 +28726,8 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
 {
     if (spellInfo->IsBattleResurrection())
         if (InstanceScript* instanceScript = GetInstanceScript())
-            if (instanceScript->IsEncounterInProgress() && instanceScript->instance->IsRaid())
-                return;
+            if ((instanceScript->IsEncounterInProgress() && instanceScript->instance->IsRaid()) || (instanceScript->IsChallengeRunning() && spellInfo->HasEffect(SPELL_EFFECT_RESURRECT)))
+                return; // shared charges instead of the personal cooldown (raid boss fight; resurrection spells in a running keystone, not the Soulstone buff)
 
     // init cooldown values
     uint32 categoryId = 0;

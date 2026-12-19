@@ -112,7 +112,6 @@ struct boss_arch_druid_glaidalis : public BossAI
         switch (spell->Id)
         {
             case SPELL_GRIEVOUS_LEAP_AOE_1:
-            case SPELL_GRIEVOUS_LEAP_AOE_2:
                 if (me->GetGUID() != target->GetGUID())
                     DoCast(target, SPELL_GRIEVOUS_LEAP_DOT, true);
                 break;

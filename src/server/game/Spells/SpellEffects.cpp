@@ -2731,7 +2731,7 @@ void Spell::EffectHeal(SpellEffIndex effIndex)
                     }
                 }
 
-                uint32 _perc = aurEff->GetAmount();
+                float _perc = aurEff->GetAmount();
                 float _distance = unitTarget->GetDistance(DistanceUnit);
                 float _distance2 = unitTarget->GetDistance(m_caster);
                 if (_distance > _distance2)
@@ -2743,7 +2743,7 @@ void Spell::EffectHeal(SpellEffIndex effIndex)
 
                 if (_distance <= 10.0f)
                     addhealth += CalculatePct(addhealth, _perc);
-                else if (_distance <= maxDist)
+                else if (_distance < 10.0f + maxDist) // falls off linearly from full at 10 yards to 0 at 10 + maxDist (40 yards)
                     addhealth += CalculatePct(addhealth, CalculatePct(_perc, (100 - ((_distance - 10) / maxDist) * 100)));
                 break;
             }
@@ -6798,6 +6798,18 @@ void Spell::EffectSelfResurrect(SpellEffIndex effIndex)
     }
 
     Player* player = m_caster->ToPlayer();
+
+    // Battle resurrection (Use Soulstone) in a running keystone or boss fight needs a shared charge; check right before reviving
+    InstanceScript* chargeScript = nullptr;
+    if (m_spellInfo->IsBattleResurrection() && player->GetMap()->IsDungeon())
+        if (InstanceScript* instanceScript = player->GetInstanceScript())
+            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallengeRunning())
+            {
+                if (!instanceScript->CanUseCombatResurrection())
+                    return;
+                chargeScript = instanceScript;
+            }
+
     player->ResurrectPlayer(0.0f);
 
     player->SetHealth(health);
@@ -6808,9 +6820,9 @@ void Spell::EffectSelfResurrect(SpellEffIndex effIndex)
 
     player->SpawnCorpseBones();
 
-    //if (m_spellInfo->IsBattleResurrection())
-    //    if (InstanceScript* instanceScript = player->GetInstanceScript())
-    //        instanceScript->ConsumeCombatResurrectionCharge();
+    // Uses the charge checked above, like an accepted resurrection (Player::ResurectUsingRequestData)
+    if (chargeScript)
+        chargeScript->ConsumeCombatResurrectionCharge();
 }
 
 void Spell::EffectSkinning(SpellEffIndex /*effIndex*/)

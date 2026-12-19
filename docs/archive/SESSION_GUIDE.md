@@ -1,5 +1,7 @@
 # Server session guide (how the desktop Claude session works)
 
+> **Written for the old Contabo server (gone since December 2026).** Hosts, users, paths and tmux sessions below no longer exist. Current server map and deploy routine: `AGENTS.md`. Keep this file for the method, not for the commands.
+
 For a new Claude account or session that takes over the **server session** on the owner's Windows desktop.
 Read `AGENTS.md` (rules), `HANDOFF.md` (what is open right now), `CHANGES.md` (what went live) first; this file is
 the practical know-how that is not written down there. Written 2026-09-27 by Claude (desktop session).

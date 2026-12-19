@@ -19188,7 +19188,7 @@ float Unit::GetAPMultiplier(WeaponAttackType attType, bool normalized)
             case ITEM_SUBCLASS_WEAPON_SWORD2:
             case ITEM_SUBCLASS_WEAPON_STAFF:
             case ITEM_SUBCLASS_WEAPON_FISHING_POLE:
-                return 3.6f;
+                return 3.3f; // uwow value (#269), was 3.6
             case ITEM_SUBCLASS_WEAPON_AXE:
             case ITEM_SUBCLASS_WEAPON_MACE:
             case ITEM_SUBCLASS_WEAPON_SWORD:
@@ -19198,7 +19198,7 @@ float Unit::GetAPMultiplier(WeaponAttackType attType, bool normalized)
             case ITEM_SUBCLASS_WEAPON_FIST_WEAPON:
                 return 2.4f;
             case ITEM_SUBCLASS_WEAPON_DAGGER:
-                return 1.8f;
+                return 1.7f; // uwow value (#269), was 1.8
             case ITEM_SUBCLASS_WEAPON_BOW:
             case ITEM_SUBCLASS_WEAPON_GUN:
             case ITEM_SUBCLASS_WEAPON_CROSSBOW:
@@ -22118,6 +22118,10 @@ void Unit::Kill(Unit* victim, bool durabilityLoss, SpellInfo const* spellProto)
                 for (auto const& _guid : *creature->GetSaveThreatList())
                 {
                     if (GetGUID() == _guid)
+                        continue;
+
+                    // The owner of a killing pet or totem gets its KILL proc below, once
+                    if ((isPet() || isTotem()) && GetOwnerGUID() == _guid)
                         continue;
 
                     tempList.push_back(_guid);

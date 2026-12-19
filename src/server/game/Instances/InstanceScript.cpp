@@ -959,7 +959,8 @@ void InstanceScript::UpdateForScript(uint32 diff)
     if (_challenge)
         _challenge->Update(diff);
 
-    if (_nextCombatResChargeTime)
+    // A keystone's charges recharge only while the run is running (not during the countdown, after completion or a reset)
+    if (_nextCombatResChargeTime && (!_challenge || IsChallengeRunning()))
     {
         if (_nextCombatResChargeTime <= diff)
         {
@@ -1211,7 +1212,7 @@ int8 InstanceScript::GetPullDamageManager(ObjectGuid guid) const
 
 void InstanceScript::ResetCombatResurrection()
 {
-    if (!instance->IsDungeon() || IsChallenge())
+    if (!instance->IsDungeon() || IsChallengeRunning())
         return;
 
     _inCombatResCount = 0;
@@ -1222,7 +1223,7 @@ void InstanceScript::ResetCombatResurrection()
 
 void InstanceScript::StartCombatResurrection()
 {
-    if (!instance->IsDungeon() || IsChallenge())
+    if (!instance->IsDungeon() || IsChallengeRunning())
         return;
 
     _inCombatResCount = 1;
@@ -1249,7 +1250,7 @@ bool InstanceScript::CanUseCombatResurrection() const
     if (!instance->IsDungeon())
         return true;
 
-    if (!IsEncounterInProgress() && !IsChallenge())
+    if (!IsEncounterInProgress() && !IsChallengeRunning())
         return true;
 
     return _inCombatResCount != 0;
@@ -1283,6 +1284,12 @@ Challenge* InstanceScript::GetChallenge() const
 bool InstanceScript::IsChallenge() const
 {
     return _challenge != nullptr;
+}
+
+// The keystone run is running: started (doors open), not completed, not reset to Mythic. A depleted key still runs.
+bool InstanceScript::IsChallengeRunning() const
+{
+    return _challenge && _challenge->_run && !_challenge->_complete && instance->isChallenge();
 }
 
 // Redirect query to challenge
@@ -1320,6 +1327,25 @@ void InstanceScript::OnPlayerEnterForScript(Player* player)
 {
     if (_challenge)
         _challenge->OnPlayerEnterForScript(player);
+
+    // A player entering a running key or boss fight gets the current shared battle resurrection charges
+    if (player && instance->IsDungeon() && (IsChallengeRunning() || IsEncounterInProgress()))
+        SendCombatResurrectionState(player);
+}
+
+// Current shared battle resurrection charges, to one player or to everyone in the instance
+void InstanceScript::SendCombatResurrectionState(Player* player)
+{
+    WorldPackets::Instance::InstanceEncounterStart eStart;
+    eStart.InCombatResCount = _inCombatResCount;
+    eStart.MaxInCombatResCount = _maxInCombatResCount;
+    eStart.CombatResChargeRecovery = _combatResChargeTime;
+    eStart.NextCombatResChargeTime = _nextCombatResChargeTime;
+    eStart.InProgress = true;
+    if (player)
+        player->SendDirectMessage(eStart.Write());
+    else
+        instance->SendToPlayers(eStart.Write());
 }
 
 void InstanceScript::OnPlayerLeaveForScript(Player* player)

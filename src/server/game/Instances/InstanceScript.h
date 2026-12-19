@@ -341,11 +341,13 @@ class TC_GAME_API InstanceScript : public ZoneScript
         void StartCombatResurrection();
         bool CanUseCombatResurrection() const;
         void ConsumeCombatResurrectionCharge();
+        void SendCombatResurrectionState(Player* player = nullptr);
 
         /// Challenge
         void SetChallenge(Challenge* challenge);
         Challenge* GetChallenge() const;
         bool IsChallenge() const;
+        bool IsChallengeRunning() const;
         void ResetChallengeMode();
 
         void AddChallengeModeChests(ObjectGuid chestGuid, uint8 chestLevel);

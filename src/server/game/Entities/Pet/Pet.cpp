@@ -415,8 +415,8 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petnumber, bool c
         if (!isTemporarySummon)
         {
             _LoadSpells(holder.GetPreparedResult(PetLoadQueryHolder::SPELLS));
-            // TODO: cooldowns, charges
-            // _LoadSpellCooldowns();
+            // TODO: charges
+            _LoadSpellCooldowns(holder.GetPreparedResult(PetLoadQueryHolder::COOLDOWNS));
             LearnPetPassives();
             InitLevelupSpellsForLevel();
             if (GetMap()->IsBattleArena())
@@ -527,7 +527,9 @@ void Pet::SavePetToDB(PetSaveMode mode)
         RemoveAllAuras();
 
     _SaveSpells(trans);
-    _SaveSpellCooldowns(trans);
+    // While the load callback has not run yet, the saved cooldowns are not in memory: keep the rows instead of replacing them with nothing
+    if (!m_loading)
+        _SaveSpellCooldowns(trans);
     CharacterDatabase.CommitTransaction(trans);
 
     // current/stable/not_in_slot
@@ -1132,15 +1134,9 @@ uint32 Pet::GetCurrentFoodBenefitLevel(uint32 itemlevel)
     //food too low level
 }
 
-void Pet::_LoadSpellCooldowns()
+void Pet::_LoadSpellCooldowns(PreparedQueryResult result)
 {
-    m_CreatureSpellCooldowns.clear();
-    m_CreatureCategoryCooldowns.clear();
-
-    CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_SEL_PET_SPELL_COOLDOWN);
-    stmt->setUInt32(0, m_charmInfo->GetPetNumber());
-    PreparedQueryResult result = CharacterDatabase.Query(stmt);
-
+    // Merge with cooldowns the pet already started since it entered the world: keep the later end time, leave category cooldowns alone
     if (result)
     {
         time_t curTime = GameTime::GetGameTime();
@@ -1166,6 +1162,10 @@ void Pet::_LoadSpellCooldowns()
             if (db_time <= curTime)
                 continue;
 
+            auto current = m_CreatureSpellCooldowns.find(spell_id);
+            if (current != m_CreatureSpellCooldowns.end() && current->second >= db_time)
+                continue;
+
             cooldowns.SpellCooldowns.emplace_back(spell_id, uint32(db_time-curTime) * IN_MILLISECONDS);
 
             _AddCreatureSpellCooldown(spell_id, db_time);
@@ -1175,7 +1175,7 @@ void Pet::_LoadSpellCooldowns()
         while (result->NextRow());
 
         auto owner = GetOwner()->ToPlayer();
-        if (!m_CreatureSpellCooldowns.empty() && owner)
+        if (!cooldowns.SpellCooldowns.empty() && owner)
             owner->SendDirectMessage(cooldowns.Write());
     }
 }

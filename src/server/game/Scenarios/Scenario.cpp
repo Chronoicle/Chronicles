@@ -16,6 +16,8 @@
  */
 
 #include "Group.h"
+#include "ChallengeMgr.h"
+#include "Chat.h"
 #include "ScenarioMgr.h"
 #include "LFGMgr.h"
 #include "InstanceSaveMgr.h"
@@ -153,6 +155,15 @@ void Scenario::CreateChallenge(Player* player)
     if (!m_challengeEntry)
         return;
 
+    // Checked before anything is created: on failure there is no Challenge, the key is not used and nothing runs.
+    uint32 challengeScenarioId = ChallengeMgr::GetChallengeScenarioID(m_challengeEntry);
+    if (!challengeScenarioId)
+    {
+        TC_LOG_ERROR("challenge", "Scenario::CreateChallenge: challenge %u (map %u) has no keystone scenario, run not started (instance %u)", m_challengeEntry->ID, map->GetId(), GetInstanceId());
+        ChatHandler(player).PSendSysMessage("Error: This dungeon has no Mythic Keystone scenario. Your key was not used.");
+        return;
+    }
+
     _challenge = new Challenge(instanceMap, player, GetInstanceId(), this);
 
     // TC_LOG_DEBUG("challenge", "CreateChallenge _challenge %u _canRun %u", bool(_challenge), bool(_challenge->_canRun));
@@ -166,56 +177,11 @@ void Scenario::CreateChallenge(Player* player)
         _challenge->SetInstanceScript(script);
     }
 
-    if (ScenarioData const* scenarioData = sObjectMgr->GetScenarioOnMap(map->GetId(), DIFFICULTY_MYTHIC_KEYSTONE))
-        scenarioId = scenarioData->ScenarioID;
-
-    switch (m_challengeEntry->ID)
-    {
-        case 197: // Eye of Azshara
-            scenarioId = 1169;
-            break;
-        case 198: // Darkheart Thicket
-            scenarioId = 1172;
-            break;
-        case 199: // Black Rook Hold
-            scenarioId = 1166;
-            break;
-        case 200: // Halls of Valor
-            scenarioId = 1046;
-            break;
-        case 206: // Neltharion's Lair
-            scenarioId = 1174;
-            break;
-        case 207: // Vault of the Wardens
-            scenarioId = 1173;
-            break;
-        case 208: // Maw of Souls
-            scenarioId = 1175;
-            break;
-        case 209: // The Arcway
-            scenarioId = 1177;
-            break;
-        case 210: // Court of Stars
-            scenarioId = 1178;
-            break;
-        case 227: // Return to Karazhan: Lower
-            scenarioId = 1309;
-            break;
-        case 233: // Cathedral of Eternal Night
-            scenarioId = 1335;
-            break;
-        case 234: // Return to Karazhan: Upper
-            scenarioId = 1308;
-            break;
-        default:
-            break;
-    }
-
+    // Entry and steps exist: GetChallengeScenarioID checked them (Teeming falls back to the normal steps).
+    scenarioId = challengeScenarioId;
     _scenarioEntry = sScenarioStore.LookupEntry(scenarioId);
-    ASSERT(_scenarioEntry);
 
     ScenarioSteps const* _steps = sScenarioMgr->GetScenarioSteps(scenarioId, _challenge->HasAffix(Affixes::Teeming));
-    ASSERT(_steps);
 
     currentStep = 0;
     steps = *_steps;
