@@ -1659,7 +1659,8 @@ class spell_pri_prayer_of_mending_proc_aura : public AuraScript
 {
     PrepareAuraScript(spell_pri_prayer_of_mending_proc_aura);
 
-    // Jumps only when the holder takes damage (also fully absorbed damage), not on debuffs, misses or heal ticks
+    // Jumps only when the holder takes damage (a fully absorbed direct hit counts), not on debuffs, misses or heal ticks.
+    // A fully absorbed periodic tick still does not count: Unit::IsTriggeredAtSpellProcEvent rejects it for spells with SPELL_ATTR4_UNK19, which 41635 has.
     bool CheckProc(ProcEventInfo& eventInfo)
     {
         DamageInfo* damageInfo = eventInfo.GetDamageInfo();
