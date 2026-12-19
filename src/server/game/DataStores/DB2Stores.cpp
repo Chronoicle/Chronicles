@@ -1694,10 +1694,12 @@ void DB2Manager::InitDB2CustomStores()
     for (MapChallengeModeEntry const* entry : sMapChallengeModeStore)
     {
         _mapChallengeModeEntrybyMap[entry->MapID] = entry;
-        if (entry->Flags != 2)
+        // Only maps with a weight can be run (start position, scenario); weight 0 also keeps them out of the uniform pick.
+        double weight = GetChallngeWeight(entry->MapID);
+        if (entry->Flags != 2 && weight > 0.0)
         {
             _challengeModeMaps.emplace_back(entry->ID);
-            _challengeWeightMaps.emplace_back(GetChallngeWeight(entry->MapID));
+            _challengeWeightMaps.emplace_back(weight);
         }
     }
 
