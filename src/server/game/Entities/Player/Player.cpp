@@ -27015,6 +27015,7 @@ void Player::PetSpellInitialize()
         {
             WorldPackets::PetPackets::Spells::Cooldown cooldowns;
             cooldowns.SpellID = itr->first;
+            cooldowns.Duration = (itr->second > curTime) ? (itr->second - curTime) * IN_MILLISECONDS : 0; // without it the client shows the spell ready
             spellsMessage.Cooldowns.push_back(cooldowns);
         }
     }
