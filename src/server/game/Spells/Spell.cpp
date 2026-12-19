@@ -4989,6 +4989,10 @@ void Spell::SendSpellCooldown()
     if ((m_spellInfo->HasAttribute(SPELL_ATTR0_DISABLED_WHILE_ACTIVE) || m_spellInfo->IsPassive()) || (_triggeredCastFlags & TRIGGERED_IGNORE_SPELL_AND_CATEGORY_CD) || m_spellInfo->Categories.ChargeCategory)
         return;
 
+    // Recast allowed by an ignore-cooldown aura (CheckCast, e.g. Incarnation: Tree of Life): keep the running cooldown, do not restart it
+    if (_player->HasSpellCooldown(m_spellInfo->Id) && _player->HasAuraTypeWithAffectMask(SPELL_AURA_IGNORE_CD, m_spellInfo))
+        return;
+
     _player->AddSpellAndCategoryCooldowns(m_spellInfo, itemEntry, this);
 }
 
