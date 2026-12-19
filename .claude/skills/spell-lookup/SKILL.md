@@ -5,6 +5,8 @@ description: Look up WoW 7.3.5 game data (spells, spell effects, talents, artifa
 
 # Game data and spell hooks on the server
 
+> **Access lines below are from the old server (gone since December 2026).** The method, the table layouts and the hook tables still hold. Today: client DB2 files are read on the owner's desktop from the lab client `E:\Chronicles-Lab\Client` with the Python readers in `Documents\Codex\uwow-parity-20261219\casc\` (`casc.py`, `wdc1.py`), and database lookups are SELECTs in the VM guest (see `AGENTS.md`, lead agents only).
+
 Server: `ssh -o BatchMode=yes wow@184.174.37.33`, read-only for lookups (SELECT only). SQL: `mysql world -e "..."`
 (`~/.my.cnf` has the login). Longer Python: an ssh heredoc (`ssh ... python3 - <<'EOF' ... EOF`).
 
