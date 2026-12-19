@@ -56,7 +56,8 @@ enum eEvents
     EVENT_DEMONIC_PORTAL_3      = 8,
     EVENT_CHECK_PLAYER          = 9,
     EVENT_STABILIZE_RIFT        = 10,
-    EVENT_SUMMON_GUARD          = 11
+    EVENT_SUMMON_GUARD          = 11,
+    EVENT_PHASE_FLIGHT_TIMEOUT  = 12
 };
 
 enum ePhase
@@ -267,7 +268,8 @@ public:
 
         void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
         {
-            if (!phaseChanging && me->HealthBelowPct(healthPct))
+            // the hit that crosses the pending threshold starts the change itself (health is read before the hit)
+            if (!phaseChanging && healthPct && me->HealthBelowPctDamaged(healthPct, damage))
             {
                 phaseChanging = true;
                 vPhase = healthPct == 66 ? 2 : 3;
@@ -275,6 +277,15 @@ public:
                 me->StopAttack(false, true);
                 me->KillAllDelayedCombats();
                 DefaultEvent(PHASE_CHANGE);
+            }
+
+            // until the boss has landed, hold it at the next threshold (1 hp after the last one): no change is skipped, no death in flight
+            if (phaseChanging)
+            {
+                uint32 floorHp = healthPct ? uint32(me->CountPctFromMaxHealth(healthPct)) : 1;
+                uint32 room = me->GetHealth() > floorHp ? me->GetHealth() - floorHp : 0;
+                if (damage > room)
+                    damage = room;
             }
         }
 
@@ -290,6 +301,7 @@ public:
                         evadePhase = 3;
 
                     phaseChanging = false;
+                    events.CancelEvent(EVENT_PHASE_FLIGHT_TIMEOUT);
                     DoResetThreat();
                     SetFlyMode(false);
                     me->RemoveAurasDueToSpell(SPELL_DEMONIC_PORTAL_SCALE);
@@ -388,6 +400,11 @@ public:
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100, false);
                         else
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100 + 1, false);
+                        // no landing report (path missing or cut short) would keep the guard set: reset the fight instead of stalling
+                        events.RescheduleEvent(EVENT_PHASE_FLIGHT_TIMEOUT, 60000); // guess: longer than the portal flight
+                        break;
+                    case EVENT_PHASE_FLIGHT_TIMEOUT:
+                        EnterEvadeMode();
                         break;
                     case EVENT_CHECK_PLAYER:
                         if (Unit* target = SelectTarget(SELECT_TARGET_NEAREST, 0, 30.0f, true))
