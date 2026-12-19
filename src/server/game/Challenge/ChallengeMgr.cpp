@@ -488,6 +488,9 @@ bool ChallengeMgr::GetStartPosition(uint32 mapID, float& x, float& y, float& z, 
         case 1677:  // Cathedral of Eternal Night
             WorldSafeLocID = 5891;
             break;
+        case 1279:  // The Everbloom
+            WorldSafeLocID = 4856; // Overgrown Outpost - Entrance Target
+            break;
         case 1753:  // Seat of the Triumvirate
             WorldSafeLocID = 6113;
             break;
@@ -553,6 +556,9 @@ uint32 ChallengeMgr::GetChallengeScenarioID(MapChallengeModeEntry const* challen
             break;
         case 233: // Cathedral of Eternal Night
             scenarioId = 1335;
+            break;
+        case 168: // The Everbloom; a difficulty 0 scenario_data row of map 1279 can override the difficulty 8 lookup
+            scenarioId = 430;
             break;
         case 234: // Return to Karazhan: Upper
             scenarioId = 1308;

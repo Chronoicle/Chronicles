@@ -63,6 +63,9 @@ public:
                         case DONE:
                             if (auto dulhu = instance->GetCreature(protectorsGUIDconteiner[NPC_DULHU]))
                                 dulhu->SetFlag(OBJECT_FIELD_DYNAMIC_FLAGS, UNIT_DYNFLAG_LOOTABLE);
+
+                            // Encounter credit (keystone scenario criterion 28951); the protectors are not world bosses, so the kill gives none
+                            DoUpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_DUNGEON_ENCOUNTER, 1757);
                             break;
                     }
                     break;
