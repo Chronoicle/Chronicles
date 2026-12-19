@@ -22120,6 +22120,10 @@ void Unit::Kill(Unit* victim, bool durabilityLoss, SpellInfo const* spellProto)
                     if (GetGUID() == _guid)
                         continue;
 
+                    // The owner of a killing pet or totem gets its KILL proc below, once
+                    if ((isPet() || isTotem()) && GetOwnerGUID() == _guid)
+                        continue;
+
                     tempList.push_back(_guid);
                 }
 
