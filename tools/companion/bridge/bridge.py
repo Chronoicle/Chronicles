@@ -20,7 +20,9 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "notes"))
+sys.path.insert(0, HERE)  # python3 -I (the service) leaves the script folder off sys.path
 from notes import NotesStore, parse_ts, redact  # noqa: E402  W3's store owns facts and redaction
+import gamedb  # noqa: E402  read-only creature lookup (--gamedb)
 
 log = logging.getLogger("bridge")
 
@@ -46,7 +48,9 @@ PERSONA = (
     "observed (the event log and log lines you are given), and your own guesses. Never present a "
     "guess as fact. Replies are whispered in game: plain text, no markdown, at most 3 short lines. "
     "Use save_note to record a player report or a guess worth keeping (cite event ids as evidence); "
-    "use search_notes to look up earlier notes. You cannot change the game, the database or files."
+    "use search_notes to look up earlier notes. When lookup_creature is offered, use it for creature "
+    "entries and display ids (e.g. a .morph id); quote ids exactly as returned. You cannot change the "
+    "game, the database or files."
 )
 
 TOOLS = [
@@ -74,6 +78,18 @@ TOOLS = [
         },
     },
 ]
+
+
+LOOKUP_TOOL = {
+    "name": "lookup_creature",
+    "description": "Read-only lookup in the server's creature data: part of a creature name, or a number "
+                   "(creature entry or display id). Returns entry, name, title and display ids (usable with .morph).",
+    "input_schema": {
+        "type": "object",
+        "properties": {"query": {"type": "string"}},
+        "required": ["query"],
+    },
+}
 
 
 class ProviderError(Exception):
@@ -166,8 +182,10 @@ def short(s, n=60):
 
 
 class Bridge:
-    def __init__(self, spool, provider=None, store=None):
+    def __init__(self, spool, provider=None, store=None, lookup=None):
         self.spool, self.provider = spool, provider
+        self.lookup = lookup  # gamedb.lookup_creature when --gamedb, else no lookup tool
+        self.tools = TOOLS + [LOOKUP_TOOL] if lookup else TOOLS
         self.store = store if store is not None else NotesStore(os.path.join(spool, "notes.db"))
         self.calls = collections.deque()
         os.makedirs(os.path.join(spool, "replies"), exist_ok=True)
@@ -340,7 +358,7 @@ class Bridge:
         answer = ""
         try:
             for _ in range(MAX_TOOL_ROUNDS):
-                resp = self.provider.complete(messages, TOOLS)
+                resp = self.provider.complete(messages, self.tools)
                 answer = " ".join(b.get("text", "") for b in resp.get("content", [])
                                   if b.get("type") == "text").strip() or answer
                 if resp.get("stop_reason") == "refusal":
@@ -362,6 +380,12 @@ class Bridge:
         res = {"type": "tool_result", "tool_use_id": use.get("id")}
         if use.get("name") == "search_notes":
             res["content"] = self.do_search(owner, clean_text(str(inp.get("query", ""))))
+        elif use.get("name") == "lookup_creature" and self.lookup:
+            try:
+                res["content"] = gamedb.format_rows(self.lookup(str(inp.get("query", ""))))
+            except Exception as e:  # DB down or denied: tell the model, keep the turn going
+                log.warning("lookup_creature failed: %s", type(e).__name__)
+                res.update(content="lookup unavailable", is_error=True)
         elif use.get("name") == "save_note" and inp.get("kind") in ("report", "guess") and inp.get("text"):
             # only cite events the bridge actually showed the model
             evidence = [i for i in inp.get("evidence_event_ids") or [] if i in known_ids][:20]
@@ -410,6 +434,7 @@ def main(argv=None):
     ap.add_argument("--fake", action="store_true", help="canned provider, no network")
     ap.add_argument("--log", action="append", default=[], help="worldserver log file (read-only), repeatable")
     ap.add_argument("--once", action="store_true", help="process pending lines and exit")
+    ap.add_argument("--gamedb", action="store_true", help="offer the read-only lookup_creature tool (MySQL companion_ro)")
     ap.add_argument("--verbose", action="store_true", help="debug logging (includes prompts)")
     a = ap.parse_args(argv)
     logging.basicConfig(stream=sys.stderr, level=logging.DEBUG if a.verbose else logging.INFO,
@@ -425,7 +450,7 @@ def main(argv=None):
     store = NotesStore(os.path.join(a.spool, "notes.db"))
     for path in a.log:
         store.add_log_source(path)
-    bridge = Bridge(a.spool, provider, store)
+    bridge = Bridge(a.spool, provider, store, lookup=gamedb.lookup_creature if a.gamedb else None)
     log.info("bridge up: spool=%s model=%s provider=%s", a.spool, a.model,
              type(provider).__name__ if provider else "offline")
     while True:
