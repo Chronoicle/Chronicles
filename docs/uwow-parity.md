@@ -56,7 +56,7 @@ So uwow does not rescale items, ratings, creatures or keystones through the clie
 |---|---|---|
 | Client, family A (smaller) | SpellEffect: 119 existing rows changed (51 base points, 45 PvP multipliers), 1,955 added. SpellMisc: 43 changed. ItemEffect: 3 changed. 38 cosmetic tables | A short list of spell tuning changes to review and port |
 | Client, family B (larger) | Adds 640 ItemBonus, 472 ItemBonusTreeNode, 151 ItemLevelSelector, 7,988 CurvePoint, about 28,000 spells. Changes 389 SpellEffect rows and 211 SpellCooldowns rows (207 remove the global cooldown) | Looks like Legion Plus content (a guess). Not part of plain parity unless family B turns out to be what Legion x100 loads |
-| Server hotfixes (cache of one session, 129,263 records, 230 tables) | ItemSparse: 4,149 new items, and on existing items mostly stack size (744 rows), a few prices and requirements. Item level of existing items never changes. ItemBonus: 260 new rows, including lists 30001 to 30005 for +5 to +25 item levels. ItemXBonusTree: 272 new and 111 changed. ArtifactPowerRank: 8 rows lowered to 30%. Difficulty 18: minimum players 40 to 0. New keystone affix and challenge map rows | Custom items and the upgrade lists are uwow additions. The stack sizes and the 8 artifact rows are candidates to port |
+| Server hotfixes of the Legion x100 realm (cache of Christian's session of 2026-12-19, 129,263 records, 230 tables) | ItemSparse: 4,149 new items, and on existing items mostly stack size (744 rows), a few prices and requirements. Item level of existing items never changes. ItemBonus: 260 new rows, including lists 30001 to 30005 for +5 to +25 item levels. ItemXBonusTree: 272 new and 111 changed. ArtifactPowerRank: 8 rows lowered to 30%. Difficulty 18: minimum players 40 to 0. New keystone affix and challenge map rows | Custom items and the upgrade lists are uwow additions. The stack sizes and the 8 artifact rows are candidates to port |
 | Files | About 259,000 files that stock lacks (newer-expansion models and textures) | Cosmetic; not needed for parity |
 
 New custom items include Shadowmourne 290009 (item level 9999) and Battle for Azeroth raid items at item level 930 (160613 and up).
@@ -69,13 +69,13 @@ New custom items include Shadowmourne 290009 (item level 9999) and Battle for Az
 - The race restriction field of 11,290 cached items differs from stock. The two analyses read it differently (a wider race mask, or invalid values). Do not copy that field until it is understood.
 - 25 hotfixed tables were not decoded (visual and sound tables, 3 or 4 unknown table hashes).
 
-### Follow-up work (one issue each, when approved)
+### Follow-up work (approved 2026-12-19)
 
-1. Review and port the 119 changed SpellEffect rows, 43 SpellMisc rows and 3 ItemEffect rows of family A.
-2. Port the stack sizes and check the 8 ArtifactPowerRank rows against our data.
-3. Compare our rates and realm settings with uwow's Legion x100 and set x100.
-4. Measure creature health and damage on uwow for a fixed list of dungeons and raid bosses, as was done for Vault of the Wardens.
-5. Go through uwow's monthly fix lists since 2020 for fixes that players notice.
+1. #245: review and port the 119 changed SpellEffect rows, 43 SpellMisc rows and 3 ItemEffect rows of family A.
+2. #246: port the stack sizes and check the 8 ArtifactPowerRank rows against our data.
+3. #247: compare our rates and realm settings with uwow's Legion x100 and set x100.
+4. #248: measure creature health and damage on uwow for a fixed list of dungeons and raid bosses, as was done for Vault of the Wardens.
+5. #249: go through uwow's monthly fix lists since 2020 for fixes that players notice.
 
 ## Public facts about uwow (checked 2026-12-19)
 
@@ -105,5 +105,5 @@ Sources: https://uwow.biz/1089-novyy-sezonnyy-mir-legion-plus-x100.html, https:/
 ## Open questions
 
 - The plain Legion x100 realm's exact rates other than experience.
-- Which realm the compared hotfix cache came from, and which data family that realm loads.
+- Which data family the Legion x100 realm loads (the hotfix cache is confirmed to be from Legion x100).
 - Which of uwow's post-2020 fixes matter most to players (the monthly lists are long).
