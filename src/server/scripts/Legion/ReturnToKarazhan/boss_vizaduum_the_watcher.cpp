@@ -57,7 +57,7 @@ enum eEvents
     EVENT_CHECK_PLAYER          = 9,
     EVENT_STABILIZE_RIFT        = 10,
     EVENT_SUMMON_GUARD          = 11,
-    EVENT_PHASE_FLIGHT_TIMEOUT  = 12
+    EVENT_PHASE_FLIGHT_CHECK    = 12
 };
 
 enum ePhase
@@ -282,10 +282,10 @@ public:
             // until the boss has landed, hold it at the next threshold (1 hp after the last one): no change is skipped, no death in flight
             if (phaseChanging)
             {
-                uint32 floorHp = healthPct ? uint32(me->CountPctFromMaxHealth(healthPct)) : 1;
-                uint32 room = me->GetHealth() > floorHp ? me->GetHealth() - floorHp : 0;
-                if (damage > room)
-                    damage = room;
+                uint64 floorHp = healthPct ? me->CountPctFromMaxHealth(healthPct) : 1;
+                uint64 room = me->GetHealth() > floorHp ? me->GetHealth() - floorHp : 0;
+                if (uint64(damage) > room)
+                    damage = uint32(room);
             }
         }
 
@@ -301,7 +301,7 @@ public:
                         evadePhase = 3;
 
                     phaseChanging = false;
-                    events.CancelEvent(EVENT_PHASE_FLIGHT_TIMEOUT);
+                    events.CancelEvent(EVENT_PHASE_FLIGHT_CHECK);
                     DoResetThreat();
                     SetFlyMode(false);
                     me->RemoveAurasDueToSpell(SPELL_DEMONIC_PORTAL_SCALE);
@@ -400,11 +400,17 @@ public:
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100, false);
                         else
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100 + 1, false);
-                        // no landing report (path missing or cut short) would keep the guard set: reset the fight instead of stalling
-                        events.RescheduleEvent(EVENT_PHASE_FLIGHT_TIMEOUT, 60000); // guess: longer than the portal flight
+                        // a path that is missing or ends before the landing node would keep the guard set: watch the flight
+                        events.RescheduleEvent(EVENT_PHASE_FLIGHT_CHECK, 3000);
                         break;
-                    case EVENT_PHASE_FLIGHT_TIMEOUT:
-                        EnterEvadeMode();
+                    case EVENT_PHASE_FLIGHT_CHECK:
+                        // fires only when the boss is no longer on a waypoint path without having landed, never during the flight itself
+                        if (!phaseChanging)
+                            break;
+                        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == WAYPOINT_MOTION_TYPE)
+                            events.RescheduleEvent(EVENT_PHASE_FLIGHT_CHECK, 1000);
+                        else
+                            EnterEvadeMode();
                         break;
                     case EVENT_CHECK_PLAYER:
                         if (Unit* target = SelectTarget(SELECT_TARGET_NEAREST, 0, 30.0f, true))
