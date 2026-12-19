@@ -34,14 +34,48 @@ Server-only values (creature health and damage, loot tables, formulas) are not i
 
 Raw extracts and dumps stay off GitHub. Only summaries and tools go in this repo.
 
-## Comparison in progress
+## Comparison results (2026-12-19, read-only)
 
-Read-only, no change to the realm or to any client:
+Two comparisons were run against a stock 26972 client. Nothing was changed on the realm or on any client. The full reports, scripts and row-level TSV files are on Christian's PC in `Documents\Codex\uwow-parity-20261219\` (`casc\REPORT.md` and `dbcache\REPORT.md`); they stay off GitHub.
 
-- Hotfix cache: count rows per table, decode the item tables, compare with stock.
-- Client tables: compare uwow's item, spell, scaling and game tables with the stock 26972 client, row by row.
+Table layouts of client build 26124 and build 26972 are the same (no layout hash differs), so rows compare field by field.
 
-Results will be added here as a table of differences, with one follow-up issue per group (items, spells, scaling tables, rates).
+### The base numbers are stock
+
+The uwow client holds two families of game data, both named build 26124. Which one the client loads for the Legion x100 realm could not be proven from disk. In both families:
+
+- The tables that turn item level into stats are equal to stock, value for value: RandPropPoints, ItemArmorTotal, ItemArmorQuality, ItemArmorShield, all ItemDamage tables, ItemSparse, SandboxScaling.
+- Every game table present in both clients is byte-identical: CombatRatings, CombatRatingsMultByILvl, NpcTotalHp and NpcDamageByClass (all expansions), SpellScaling, ArmorMitigationByLvl, HpPerSta, ChallengeModeHealth, ChallengeModeDamage, ItemSocketCostPerLevel, ArtifactLevelXP, ArtifactKnowledgeMultiplier, xp.
+- ArtifactPower, PvpScalingEffect and PvpTalent are identical.
+
+So uwow does not rescale items, ratings, creatures or keystones through the client. With the same core formulas (the leak), the remaining differences are in server data and in the list below.
+
+### What does differ
+
+| Where | Difference | Meaning for parity |
+|---|---|---|
+| Client, family A (smaller) | SpellEffect: 119 existing rows changed (51 base points, 45 PvP multipliers), 1,955 added. SpellMisc: 43 changed. ItemEffect: 3 changed. 38 cosmetic tables | A short list of spell tuning changes to review and port |
+| Client, family B (larger) | Adds 640 ItemBonus, 472 ItemBonusTreeNode, 151 ItemLevelSelector, 7,988 CurvePoint, about 28,000 spells. Changes 389 SpellEffect rows and 211 SpellCooldowns rows (207 remove the global cooldown) | Looks like Legion Plus content (a guess). Not part of plain parity unless family B turns out to be what Legion x100 loads |
+| Server hotfixes (cache of one session, 129,263 records, 230 tables) | ItemSparse: 4,149 new items, and on existing items mostly stack size (744 rows), a few prices and requirements. Item level of existing items never changes. ItemBonus: 260 new rows, including lists 30001 to 30005 for +5 to +25 item levels. ItemXBonusTree: 272 new and 111 changed. ArtifactPowerRank: 8 rows lowered to 30%. Difficulty 18: minimum players 40 to 0. New keystone affix and challenge map rows | Custom items and the upgrade lists are uwow additions. The stack sizes and the 8 artifact rows are candidates to port |
+| Files | About 259,000 files that stock lacks (newer-expansion models and textures) | Cosmetic; not needed for parity |
+
+New custom items include Shadowmourne 290009 (item level 9999) and Battle for Azeroth raid items at item level 930 (160613 and up).
+
+### Not answered by client data
+
+- Creature health and damage per creature, loot tables, spell scripts and rates are server-side. They need the leak or measurement in game.
+- Which data family the Legion x100 realm uses. A file-access trace of one uwow login would settle it.
+- The hotfix cache is from one session; it shows only what that server sent that client.
+- The race restriction field of 11,290 cached items differs from stock. The two analyses read it differently (a wider race mask, or invalid values). Do not copy that field until it is understood.
+- 25 hotfixed tables were not decoded (visual and sound tables, 3 or 4 unknown table hashes).
+
+### Follow-up work (one issue each, when approved)
+
+1. Review and port the 119 changed SpellEffect rows, 43 SpellMisc rows and 3 ItemEffect rows of family A.
+2. Port the stack sizes and check the 8 ArtifactPowerRank rows against our data.
+3. Compare our rates and realm settings with uwow's Legion x100 and set x100.
+4. Measure creature health and damage on uwow for a fixed list of dungeons and raid bosses, as was done for Vault of the Wardens.
+5. Go through uwow's monthly fix lists since 2020 for fixes that players notice.
 
 ## Public facts about uwow (checked 2026-12-19)
 
@@ -71,5 +105,5 @@ Sources: https://uwow.biz/1089-novyy-sezonnyy-mir-legion-plus-x100.html, https:/
 ## Open questions
 
 - The plain Legion x100 realm's exact rates other than experience.
-- Whether tables of client build 26124 can be compared field by field with build 26972.
+- Which realm the compared hotfix cache came from, and which data family that realm loads.
 - Which of uwow's post-2020 fixes matter most to players (the monthly lists are long).
