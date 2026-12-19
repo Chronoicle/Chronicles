@@ -15,7 +15,7 @@ TS_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z$")
 FILE_RE = re.compile(r"^\d{8}-\d{2}\.jsonl$")
 I, S, B, N = "int", "str", "bool", "num"
 OWNER = {"guid": I, "account": I, "name": S}
-WHERE = {"map": I, "zone": I, "area": I, "instance": I, "x": N, "y": N, "z": N, "o": N, "difficulty": I}
+WHERE = {"map": I, "map_name": S, "zone": I, "zone_name": S, "area": I, "area_name": S, "instance": I, "x": N, "y": N, "z": N, "o": N, "difficulty": I}
 LEVEL = {"level": I, "class": I, "race": I}
 DATA = {
     "summon": {}, "dismiss": {}, "login": LEVEL, "logout": LEVEL, "map": {"from_map": I},

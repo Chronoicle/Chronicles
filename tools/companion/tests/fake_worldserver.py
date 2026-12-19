@@ -15,9 +15,11 @@ from pathlib import Path
 
 OWNER = {"guid": 123, "account": 1, "name": "Chronoicle"}
 OWNER2 = {"guid": 456, "account": 2, "name": "Gabriel"}
-DALARAN = {"map": 1220, "zone": 7502, "area": 7502, "instance": 0,
+DALARAN = {"map": 1220, "map_name": "Broken Isles", "zone": 7502, "zone_name": "Dalaran", "area": 7502,
+           "area_name": "Dalaran", "instance": 0,
            "x": -853.0, "y": 4385.0, "z": 742.0, "o": 0.0, "difficulty": 0}
-BRH = {"map": 1501, "zone": 7805, "area": 7811, "instance": 7,
+BRH = {"map": 1501, "map_name": "Black Rook Hold", "zone": 7805, "zone_name": "Black Rook Hold", "area": 7811,
+       "area_name": "Black Rook Hold", "instance": 7,
        "x": 3121.5, "y": 7445.2, "z": 34.1, "o": 1.57, "difficulty": 2}
 FELHOUND = {"entry": 98280, "guid": "Creature-0-3770-1501-7-98280-0000A1B2C3",
             "name": "Bloodscent Felhound", "level": 110, "elite": True}

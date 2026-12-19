@@ -50,7 +50,8 @@ Every line has these fields. `id` matches `^\d+-\d+-\d+$` (it becomes the reply 
 ```json
 {"v":1,"id":"<owner_guid>-<unix_ms>-<seq>","ts":"2026-12-19T21:14:03.120Z","type":"kill",
  "owner":{"guid":123,"account":1,"name":"Chronoicle"},
- "where":{"map":1501,"zone":7805,"area":7811,"instance":7,"x":1.0,"y":2.0,"z":3.0,"o":0.0,"difficulty":2},
+ "where":{"map":1501,"map_name":"Black Rook Hold","zone":7805,"zone_name":"Black Rook Hold","area":7811,
+           "area_name":"...","instance":7,"x":1.0,"y":2.0,"z":3.0,"o":0.0,"difficulty":2},
  "data":{}}
 ```
 
@@ -73,7 +74,8 @@ Every line has these fields. `id` matches `^\d+-\d+-\d+$` (it becomes the reply 
 | `currency` | currency changed | `{"currency":1220,"count":100}` |
 | `spell_fail` | owner's cast failed | `{"spell":12345,"result":12}` |
 
-Text fields are UTF-8, at most 500 bytes, cut at a character boundary. W1 may add fields to `data`; nobody removes
+`map_name`, `zone_name` and `area_name` come from the client data (enUS) and may be empty. The notes store indexes
+them, so a search for a place name finds notes made there. Text fields are UTF-8, at most 500 bytes, cut at a character boundary. W1 may add fields to `data`; nobody removes
 or renames one without changing this file.
 
 ## Reply file (bridge to worldserver)
