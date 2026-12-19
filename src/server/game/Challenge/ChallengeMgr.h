@@ -67,6 +67,7 @@ typedef std::unordered_map<ObjectGuid /*MemberGUID*/, OploteLoot> OploteLootMap;
 static const std::list<uint32> ChallengeChestList = {252674,252677,252686,252668,252665,252056,252680,252671,252683,269852,269871,269843,272689,252676/*is for other intstance without mythic mode*/};
 
 class Challenge;
+struct MapChallengeModeEntry;
 
 class TC_GAME_API ChallengeMgr
 {
@@ -96,6 +97,7 @@ public:
     void DeleteOploteLoot(ObjectGuid const& guid);
     void GenerateOploteLoot(bool manual = false);
     static bool GetStartPosition(uint32 mapID, float& x, float& y, float& z, float& o, ObjectGuid OwnerGuid);
+    static uint32 GetChallengeScenarioID(MapChallengeModeEntry const* challengeEntry);
 
     void GenerateCurrentWeekAffixes();
 	void GenerateManualAffixes();

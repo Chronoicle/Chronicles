@@ -20,6 +20,8 @@
 #include "Challenge.h"
 #include "DatabaseEnv.h"
 #include "GameEventMgr.h"
+#include "ObjectMgr.h"
+#include "ScenarioMgr.h"
 
 static uint32 stepLeveling[3][16]
 {
@@ -504,6 +506,66 @@ bool ChallengeMgr::GetStartPosition(uint32 mapID, float& x, float& y, float& z, 
         return true;
     }
     return false;
+}
+
+// Keystone scenario of a challenge: scenario_data of its map on difficulty 8, overridden per challenge below.
+// Returns 0 when that scenario does not exist, is not a challenge scenario or has no steps: such a key cannot be run.
+uint32 ChallengeMgr::GetChallengeScenarioID(MapChallengeModeEntry const* challengeEntry)
+{
+    if (!challengeEntry)
+        return 0;
+
+    uint32 scenarioId = 0;
+    if (ScenarioData const* scenarioData = sObjectMgr->GetScenarioOnMap(challengeEntry->MapID, DIFFICULTY_MYTHIC_KEYSTONE))
+        scenarioId = scenarioData->ScenarioID;
+
+    switch (challengeEntry->ID)
+    {
+        case 197: // Eye of Azshara
+            scenarioId = 1169;
+            break;
+        case 198: // Darkheart Thicket
+            scenarioId = 1172;
+            break;
+        case 199: // Black Rook Hold
+            scenarioId = 1166;
+            break;
+        case 200: // Halls of Valor
+            scenarioId = 1046;
+            break;
+        case 206: // Neltharion's Lair
+            scenarioId = 1174;
+            break;
+        case 207: // Vault of the Wardens
+            scenarioId = 1173;
+            break;
+        case 208: // Maw of Souls
+            scenarioId = 1175;
+            break;
+        case 209: // The Arcway
+            scenarioId = 1177;
+            break;
+        case 210: // Court of Stars
+            scenarioId = 1178;
+            break;
+        case 227: // Return to Karazhan: Lower
+            scenarioId = 1309;
+            break;
+        case 233: // Cathedral of Eternal Night
+            scenarioId = 1335;
+            break;
+        case 234: // Return to Karazhan: Upper
+            scenarioId = 1308;
+            break;
+        default:
+            break;
+    }
+
+    ScenarioEntry const* scenarioEntry = sScenarioStore.LookupEntry(scenarioId);
+    if (!scenarioEntry || !(scenarioEntry->Flags & SCENARIO_FLAG_CHALLENGE) || !sScenarioMgr->GetScenarioSteps(scenarioId))
+        return 0;
+
+    return scenarioId;
 }
 
 uint32 ChallengeMgr::GetLootTreeMod(int32& levelBonus, uint32& challengeLevel, Challenge* challenge)
