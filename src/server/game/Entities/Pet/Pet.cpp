@@ -527,7 +527,9 @@ void Pet::SavePetToDB(PetSaveMode mode)
         RemoveAllAuras();
 
     _SaveSpells(trans);
-    _SaveSpellCooldowns(trans);
+    // While the load callback has not run yet, the saved cooldowns are not in memory: keep the rows instead of replacing them with nothing
+    if (!m_loading)
+        _SaveSpellCooldowns(trans);
     CharacterDatabase.CommitTransaction(trans);
 
     // current/stable/not_in_slot
@@ -1134,9 +1136,7 @@ uint32 Pet::GetCurrentFoodBenefitLevel(uint32 itemlevel)
 
 void Pet::_LoadSpellCooldowns(PreparedQueryResult result)
 {
-    m_CreatureSpellCooldowns.clear();
-    m_CreatureCategoryCooldowns.clear();
-
+    // Merge with cooldowns the pet already started since it entered the world: keep the later end time, leave category cooldowns alone
     if (result)
     {
         time_t curTime = GameTime::GetGameTime();
@@ -1162,6 +1162,10 @@ void Pet::_LoadSpellCooldowns(PreparedQueryResult result)
             if (db_time <= curTime)
                 continue;
 
+            auto current = m_CreatureSpellCooldowns.find(spell_id);
+            if (current != m_CreatureSpellCooldowns.end() && current->second >= db_time)
+                continue;
+
             cooldowns.SpellCooldowns.emplace_back(spell_id, uint32(db_time-curTime) * IN_MILLISECONDS);
 
             _AddCreatureSpellCooldown(spell_id, db_time);
@@ -1171,7 +1175,7 @@ void Pet::_LoadSpellCooldowns(PreparedQueryResult result)
         while (result->NextRow());
 
         auto owner = GetOwner()->ToPlayer();
-        if (!m_CreatureSpellCooldowns.empty() && owner)
+        if (!cooldowns.SpellCooldowns.empty() && owner)
             owner->SendDirectMessage(cooldowns.Write());
     }
 }
