@@ -6798,6 +6798,18 @@ void Spell::EffectSelfResurrect(SpellEffIndex effIndex)
     }
 
     Player* player = m_caster->ToPlayer();
+
+    // Battle resurrection (Use Soulstone) in a running keystone or boss fight needs a shared charge; check right before reviving
+    InstanceScript* chargeScript = nullptr;
+    if (m_spellInfo->IsBattleResurrection() && player->GetMap()->IsDungeon())
+        if (InstanceScript* instanceScript = player->GetInstanceScript())
+            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallengeRunning())
+            {
+                if (!instanceScript->CanUseCombatResurrection())
+                    return;
+                chargeScript = instanceScript;
+            }
+
     player->ResurrectPlayer(0.0f);
 
     player->SetHealth(health);
@@ -6808,11 +6820,9 @@ void Spell::EffectSelfResurrect(SpellEffIndex effIndex)
 
     player->SpawnCorpseBones();
 
-    // Battle resurrection (Use Soulstone): uses a shared charge in a running keystone or boss fight, like an accepted resurrection (Player::ResurectUsingRequestData)
-    if (m_spellInfo->IsBattleResurrection() && player->GetMap()->IsDungeon())
-        if (InstanceScript* instanceScript = player->GetInstanceScript())
-            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallengeRunning())
-                instanceScript->ConsumeCombatResurrectionCharge();
+    // Uses the charge checked above, like an accepted resurrection (Player::ResurectUsingRequestData)
+    if (chargeScript)
+        chargeScript->ConsumeCombatResurrectionCharge();
 }
 
 void Spell::EffectSkinning(SpellEffIndex /*effIndex*/)

@@ -1330,15 +1330,22 @@ void InstanceScript::OnPlayerEnterForScript(Player* player)
 
     // A player entering a running key or boss fight gets the current shared battle resurrection charges
     if (player && instance->IsDungeon() && (IsChallengeRunning() || IsEncounterInProgress()))
-    {
-        WorldPackets::Instance::InstanceEncounterStart eStart;
-        eStart.InCombatResCount = _inCombatResCount;
-        eStart.MaxInCombatResCount = _maxInCombatResCount;
-        eStart.CombatResChargeRecovery = _combatResChargeTime;
-        eStart.NextCombatResChargeTime = _nextCombatResChargeTime;
-        eStart.InProgress = true;
+        SendCombatResurrectionState(player);
+}
+
+// Current shared battle resurrection charges, to one player or to everyone in the instance
+void InstanceScript::SendCombatResurrectionState(Player* player)
+{
+    WorldPackets::Instance::InstanceEncounterStart eStart;
+    eStart.InCombatResCount = _inCombatResCount;
+    eStart.MaxInCombatResCount = _maxInCombatResCount;
+    eStart.CombatResChargeRecovery = _combatResChargeTime;
+    eStart.NextCombatResChargeTime = _nextCombatResChargeTime;
+    eStart.InProgress = true;
+    if (player)
         player->SendDirectMessage(eStart.Write());
-    }
+    else
+        instance->SendToPlayers(eStart.Write());
 }
 
 void InstanceScript::OnPlayerLeaveForScript(Player* player)
