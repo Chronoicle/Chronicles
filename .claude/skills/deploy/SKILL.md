@@ -1,95 +1,84 @@
 ---
 name: deploy
-description: Build the worldserver on the live Chronicles server, restart it when the owner says "restart now", and do the go-live checklist (changelog, issues, board, reporters, CHANGES/HANDOFF). Use for every core/script change that has to reach the live server.
+description: Build the Chronicles worldserver on the homelab, install it in the VM guest, restart with the owner's OK and record it. Use for every core or script change that has to reach the live realm. Lead agents only, never team members.
 ---
 
-> **Written for the old Contabo server (gone since December 2026).** Hosts, users, paths and tmux sessions below no longer exist. Current server map and deploy routine: `AGENTS.md`. Keep this file for the method, not for the commands.
+# Build, install, restart, record
 
+Written 2026-12-19 from the deploys of #225 (Gabriel) and #237 (Christian's Claude). Server map and keys: `AGENTS.md`. If a step here no longer matches reality, fix this file in the same pull request as your change.
 
-# Build, restart, go live
+Rules that always apply: never `.reload`; no restart without an OK from Christian (Gabriel may OK his own deploy); `~/DEPLOY.lock` for installs, config changes and restarts; every DB change has a fix file, an undo file and a fresh backup; never print secrets.
 
-Rules that always apply (details in AGENTS.md / docs/SESSION_GUIDE.md): never `.reload`; restart only when the owner
-says "restart now" (then always `server restart 60`); hold `~/DEPLOY.lock` for builds AND restarts; every DB change has
-a fix + undo file; commit + push every change; update HANDOFF.md after every task.
+## 0. Before you start
 
-- Server: `ssh -o BatchMode=yes wow@184.174.37.33`. Run these commands with the **Bash tool** (Git Bash), not
-  PowerShell: PowerShell 5.1 strips embedded double quotes when it calls ssh.exe.
-- Server time is Europe/Berlin (UTC+2 until 2026-10-25, then UTC+1); `ls`, file names and Server.log use it. Use
-  `date -u` / `TZ=UTC` for every time you write down.
-- Long waits: Bash with `run_in_background: true` (a foreground `sleep` is blocked, Monitor expires after 5 min).
+- The change is merged to `main`, or the owner approved the pull request head **at that exact commit**. A later commit needs a new approval.
+- CI `build` passed on that commit.
+- `~/DEPLOY.lock` does not exist in the deploying user's home in the guest. If it does, someone else is deploying: stop and ask.
+- Say in the issue that you are deploying and what.
 
-## 1. Build (no owner OK needed)
+## 1. Build (homelab, user `chr`)
 
-Follow README Working together and merge the linked PR first; commit only your own files (`git add <paths>`): other sessions or
-workflow agents may have work in the tree. A new .cpp file needs `cmake .` in `~/LegionCore/build` first (recompiles
-all scripts, ~30 min). Then:
+In `~/chronicles-build`: `boost183/` (Boost 1.83 unpacked locally) and `link-libs/` (symlinks for lzma, ICU and `libstdc++.so` to the system's `libstdc++.so.6`) must stay beside the build directories.
 
 ```bash
-ssh -o BatchMode=yes wow@184.174.37.33 'cat ~/DEPLOY.lock 2>/dev/null && exit 1; echo "Claude <who>: <what> build $(date -u +%H:%M)Z" > ~/DEPLOY.lock && cd ~/LegionCore && git pull -q --ff-only chronicles main && git log --oneline -1 && cd build && (nohup bash -c "make -j4 > ~/build.log 2>&1; e=\$?; echo MAKE_EXIT=\$e >> ~/build.log; [ \$e = 0 ] && make install >> ~/build.log 2>&1; echo INSTALL_EXIT=\$? >> ~/build.log" > /dev/null 2>&1 < /dev/null &); echo started'
+cd ~/chronicles-build
+git -C src-<N> fetch origin && git -C src-<N> checkout <commit>     # or a fresh clone as src-<N>
+cmake -S src-<N> -B build-<N> -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=/usr/bin/gcc-11 -DCMAKE_CXX_COMPILER=/usr/bin/g++-11 \
+  -DBoost_DIR="$PWD/boost183/root/usr/lib/x86_64-linux-gnu/cmake/Boost-1.83.0" \
+  -DBoost_USE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS="-L$PWD/link-libs" \
+  -DTOOLS=1 -DSERVERS=1 -DSCRIPTS=static -DUSE_COREPCH=1 -DUSE_SCRIPTPCH=1
+nohup nice -n 10 cmake --build build-<N> --parallel 3 > build-<N>.log 2>&1 &
 ```
 
-- A lock that exists and is not yours means another session is deploying: stop and tell the owner.
-- Detach exactly like that (`( ... &)` and `< /dev/null`), or the ssh call hangs until make ends.
-- `-j4`: the Contabo server has 8 cores (older docs say -j2 from the old server).
-- Wait in the background (script-only change ~3-5 min; a change to a common header such as Spell.h, SpellAuras.h or
-  Unit.h rebuilds most of the core, ~15-20 min):
+- Run it detached (`nohup`), so a dropped SSH session does not kill it. The #237 build took about 25 minutes with 3 jobs. Do not use more: the homelab has 16 GB RAM and the VM uses 13.
+- Check the exact options against `/srv/chronicles/staging/STAGING-HANDOFF.md` and the last deploy comment before the first build of a session. `-DWITHOUT_GIT=1` is needed when the source is not a git checkout; the log then shows revision `unknown`.
+- When it ends: no error in the log, the binary exists, `ldd` shows the same shared libraries as the running binary, record its `sha256sum`.
+
+## 2. Install (guest)
+
+Hold `~/DEPLOY.lock` (name, time, what) from here until the checks are done.
 
 ```bash
-until ssh -o BatchMode=yes wow@184.174.37.33 'grep -q INSTALL_EXIT ~/build.log'; do sleep 45; done; ssh -o BatchMode=yes wow@184.174.37.33 'grep -E "MAKE_EXIT|INSTALL_EXIT|error:" ~/build.log | head -20; ls -l --time-style=+%F_%T ~/legion/bin/worldserver; grep -q "INSTALL_EXIT=0" ~/build.log && rm -f ~/DEPLOY.lock; ls ~/DEPLOY.lock 2>/dev/null || echo unlocked'
+# copy the new binary from the homelab into the guest (scp -P 2222 ... chr@127.0.0.1:), then in the guest:
+sudo cp -p /opt/chronicles/bin/worldserver /opt/chronicles/bin/worldserver.bak-<N>-<YYYYMMDD-HHMM>
+sudo install -o root -g chronicles -m 750 ~/worldserver.new /opt/chronicles/bin/worldserver
 ```
 
-- Compile error (MAKE_EXIT not 0, the lock stays): fix, commit, push, and build again with the same command **without**
-  the `cat ~/DEPLOY.lock ... && exit 1; echo ... > ~/DEPLOY.lock &&` part (your own lock would stop it).
-- **The installed binary goes live at the next start, including a crash restart**: `worldserver_loop.sh` restarts the
-  server with whatever is installed, so staged fixes can go live unannounced. The running commit is in the last
-  `grep -a "daemon) ready" ~/legion/logs/Server.log | tail -1`; the installed one in
-  `strings -n 12 ~/legion/bin/worldserver | grep -m1 -E "^[0-9a-f]{12} 20"`.
-- HANDOFF: "Staged, <commit> built + installed HH:MM UTC, needs a restart", plus any SQL that must be applied right
-  before the restart.
+- SQL for the change: take a backup first (the daily dump script `vm-chronicles/backup-db.sh` on the homelab can be run by hand), apply the fix file, keep the undo file with it. World-database changes need the restart to take effect.
+- Config changes in `/opt/chronicles/conf`: copy the file to `<name>.bak-<topic>-<date>` first.
+- The service is sandboxed (`ProtectSystem=strict`). If the change writes to a new path, add a drop-in in `/etc/systemd/system/chronicles-world.service.d/` with `ReadWritePaths=` and run `sudo systemctl daemon-reload`.
 
-## 2. Restart (only after the owner's "restart now")
+## 3. Restart
 
-1. Check: no foreign lock, `tail -1 ~/build.log` shows INSTALL_EXIT=0, and `pgrep -x worldserver` finds the server.
-   If it doesn't, the loop has stopped (after `server shutdown`, or more than 5 crashes in 10 min) and the tmux
-   `world` pane is a plain bash: `send-keys` would type into bash. Tell the owner instead.
-2. Take the lock: `echo "Claude <who> $(date -u +%H:%M) UTC: restart (owner OK) <what>" > ~/DEPLOY.lock`.
-3. Apply the SQL that HANDOFF says goes with this restart: `mysql < ~/LegionCore/sql/custom/fix_<name>.sql` (no
-   database argument: the files name their databases, `~/.my.cnf` has the login), then check with a SELECT.
-4. Count the ready banners (Server.log is appended across restarts), then restart:
-   `ssh ... 'grep -ac "daemon) ready" ~/legion/logs/Server.log; tmux send-keys -t world "server restart 60" Enter; date -u +%H:%M:%S'`
-5. Wait (background) until one more banner appears (the ready line wraps in tmux, so read Server.log); N = the count
-   from step 4:
+Only after the OK. If players are online, tell them in game first and give them time unless the owner said "now".
 
 ```bash
-sleep 90; for i in $(seq 40); do [ "$(ssh -o BatchMode=yes wow@184.174.37.33 'grep -ac "daemon) ready" ~/legion/logs/Server.log')" -gt N ] && break; sleep 15; done; ssh -o BatchMode=yes wow@184.174.37.33 'grep -a "daemon) ready" ~/legion/logs/Server.log | tail -1; p=$(pgrep -x worldserver) && TZ=UTC ps -o lstart= -p $p || echo WORLDSERVER DOWN; ls -lt --time-style=+%F_%T ~/crashes | head -4; rm -f ~/DEPLOY.lock'
+sudo systemctl restart chronicles-world
 ```
 
-6. A new `~/crashes/crash_<server time>.log` from the shutdown means it crashed on the way down (crash-triage skill).
-   Party bots are logged out by a restart; the owner re-adds them with `.partybot add`. Online/offline status posts
-   come from `server_status_watch.sh` by themselves: don't post them.
+Do not rely on the in-game `.server restart 60`: it has hung at "Halting process..." with the old PID alive. If it was used, check that the PID changed, and force with systemctl if not.
 
-## 3. Go live (right after the restart)
+## 4. Verify
 
-Player-visible changes get a #changelog post; staff-only ones (GM commands, party bots, NPCs only staff spawn) don't.
+- `systemctl show chronicles-world -p ActiveState -p NRestarts` gives `active` and `0`.
+- The server log shows the expected revision and "ready"; ports 8085 and 8086 listen.
+- No new lines for your change in `DBErrors.log`; nothing like `denied` or `TRUNCATE` in the server log since the start.
+- The running binary's sha256 equals the one you built.
+- A login from a client works. Then the in-game check the issue asks for, by a person.
 
-- **Changelog**: write `~/changelog_restart_HHMM.json` (HHMM = UTC; reusing a name overwrites an older day's file)
-  like the last one (`ls -t ~/changelog_*.json | head -1`):
-  `[[{"title": "🛠️ Server update — <topic>", "color": 5814783, "fields": [{"name": "<area>", "value": "<plain sentence>. Reported by <name>."}], "footer": {"text": "Legion 7.3.5 · build 26972"}, "timestamp": "YYYY-MM-DDTHH:MM:00+00:00"}]]`
-  (the timestamp must end in `+00:00`: the bot's Python rejects `Z`). Credit reporters by name, never ping. Post with
-  the bot's venv (system python has no discord module):
-  `ssh ... 'cd ~/discord-bot && venv/bin/python bugs.py embed 1552351331392421908 ~/changelog_restart_HHMM.json'`.
-  It prints `posted: <url>`: the message id is the last number. Post once: it also feeds the launcher and website
-  news. To correct it use `bugs.py edit <channel> <message id> <file.json>` (a single list of embeds; the news is not
-  updated by edit).
-- **Issues**, per fixed issue (`$'...'` so `\n` becomes a newline; write `'` inside as `\'`):
-  `gh issue comment N --body $'Live: <commit> after the HH:MM UTC restart (owner OK). Changelog <id>.\n\nFor the reporter: Live now, please test: <what to check>. (Claude)'`,
-  `gh issue edit N --add-label live,needs-test`, and the board card to "Needs testing" (the `gh project item-edit`
-  snippet in docs/SESSION_GUIDE.md).
-- **Reporter**: `ssh ... 'cd ~/discord-bot && venv/bin/python bugs.py reply <report message id> "Live now (issue #N): <one or two plain sentences>. Please test."'`
-  The id is the last number of the Discord link in the issue body; it must be in `bug_reports.jsonl` (else "no logged
-  report"). Inside the single quotes write `'` as `'\''`. The reply pings the reporter on purpose. Then comment
-  `Told the reporter (Claude)` on the issue.
-- **CHANGES.md**: `- Claude (<session>) — restart HH:MM UTC (owner OK, 60 s timer), worldserver <commit>: <what> — live, changelog <id> — <undo: git revert ..., undo SQL files>`.
-- **HANDOFF.md**: move the items from "Staged" to "Live since HH:MM UTC" with what the owner should test (edit the
-  entries in place; don't paste a new block above old ones, which duplicates them); commit, push, and
-  `git pull -q --ff-only chronicles main` in `~/LegionCore` on the server.
+Remove `~/DEPLOY.lock`.
+
+## 5. Record
+
+- Issue comment `Live: <what changed>` with: commit, time (UTC), who gave the OK and how many players were online, binary sha256, backup file name, checks done, and the undo:
+  `sudo install -o root -g chronicles -m 750 /opt/chronicles/bin/worldserver.bak-<...> /opt/chronicles/bin/worldserver && sudo systemctl restart chronicles-world` plus the undo SQL if any.
+- Add `live`, keep `needs-test` until someone confirms in game. Close gameplay issues only after that.
+- `CHANGES.md` (one entry) and `HANDOFF.md` (live commit, rollback binary) in a pull request.
+- If the live binary is ahead of `main` (an approved pull request head was deployed), merge the pull request right after, so `main` matches live again.
+
+## If it goes wrong
+
+- The service does not come up or restarts in a loop: install the backup binary, restart, then investigate. A working realm comes first.
+- Evidence for a crash: `journalctl -u chronicles-world` and the server log. The guest has no gdb and keeps no core dumps yet.
+- Write what happened on the issue before doing anything else.
