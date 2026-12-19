@@ -5,11 +5,11 @@ Standard library only, Python 3.10+. Contract: `docs/companion/PROTOCOL.md`.
 Run everything from the repo root:
 
 ```
-python -m unittest discover -s tools/companion -p "test_*.py"
+python tools/companion/run_tests.py
 ```
 
-`unittest discover` only goes into folders that have an `__init__.py`. `tests/` has one. `bridge/` and `notes/`
-need one too if they bring their own `test_*.py`.
+It runs the tests of `notes/`, `bridge/` and `tests/`, each with its own folder as the import root (`notes/notes.py`
+would clash with a `notes` package, so the folders stay plain directories).
 
 | File | What it is |
 |---|---|
