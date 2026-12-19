@@ -84,6 +84,7 @@ public:
         ObjectGuid CannonTargetGUID;
         bool _introDone1, _introDone2;
         bool eventCheckPlayer = false;
+        bool phaseChanging = false; // set from the health check until the boss lands after the portal flight
         uint8 evadePhase;
         uint8 vPhase;
         uint8 healthPct;
@@ -94,6 +95,7 @@ public:
             _Reset();
             me->SetReactState(REACT_AGGRESSIVE);
             eventCheckPlayer = false;
+            phaseChanging = false;
             evadePhase = 1;
             vPhase = 1;
             healthPct = 66;
@@ -265,8 +267,9 @@ public:
 
         void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
         {
-            if (me->HealthBelowPct(healthPct))
+            if (!phaseChanging && me->HealthBelowPct(healthPct))
             {
+                phaseChanging = true;
                 vPhase = healthPct == 66 ? 2 : 3;
                 healthPct == 66 ? healthPct = 33 : healthPct = 0;
                 me->StopAttack(false, true);
@@ -286,6 +289,7 @@ public:
                     else if (id == 7 && !healthPct)
                         evadePhase = 3;
 
+                    phaseChanging = false;
                     DoResetThreat();
                     SetFlyMode(false);
                     me->RemoveAurasDueToSpell(SPELL_DEMONIC_PORTAL_SCALE);
