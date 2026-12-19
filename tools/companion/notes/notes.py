@@ -11,7 +11,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 KINDS = ("report", "fact", "guess", "chat")
-WHERE_KEYS = ("map", "zone", "area", "instance", "x", "y", "z")
+WHERE_KEYS = ("map", "zone", "area", "instance", "x", "y", "z", "map_name", "zone_name", "area_name")
 SOURCES = ("player", "server", "ai")
 LOOT_WINDOW_S = 60
 SNAPSHOT_WINDOW_MIN = 15   # report snapshots look this far back (900 s)
@@ -55,6 +55,38 @@ MIGRATIONS = [
         INSERT INTO notes_fts(rowid, text, ents) VALUES (new.id, new.text,
             (SELECT group_concat(value, ' ') FROM json_tree(new.entities) WHERE type NOT IN ('object','array')));
     END;
+    """,
+    # v2: place names (where.map_name/zone_name/area_name) stored and searchable (FTS column `place`).
+    # FTS5 has no ADD COLUMN: rebuild the index and its triggers.
+    """
+    ALTER TABLE events ADD COLUMN map_name TEXT;
+    ALTER TABLE events ADD COLUMN zone_name TEXT;
+    ALTER TABLE events ADD COLUMN area_name TEXT;
+    ALTER TABLE notes ADD COLUMN map_name TEXT;
+    ALTER TABLE notes ADD COLUMN zone_name TEXT;
+    ALTER TABLE notes ADD COLUMN area_name TEXT;
+    DROP TRIGGER notes_ai;
+    DROP TRIGGER notes_au;
+    DROP TRIGGER notes_ad;
+    DROP TABLE notes_fts;
+    CREATE VIRTUAL TABLE notes_fts USING fts5(text, ents, place, tokenize='unicode61');
+    CREATE TRIGGER notes_ai AFTER INSERT ON notes BEGIN
+        INSERT INTO notes_fts(rowid, text, ents, place) VALUES (new.id, new.text,
+            (SELECT group_concat(value, ' ') FROM json_tree(new.entities) WHERE type NOT IN ('object','array')),
+            ifnull(new.map_name, '') || ' ' || ifnull(new.zone_name, '') || ' ' || ifnull(new.area_name, ''));
+    END;
+    CREATE TRIGGER notes_ad AFTER DELETE ON notes BEGIN
+        DELETE FROM notes_fts WHERE rowid = old.id;
+    END;
+    CREATE TRIGGER notes_au AFTER UPDATE OF text, entities, map_name, zone_name, area_name ON notes BEGIN
+        DELETE FROM notes_fts WHERE rowid = old.id;
+        INSERT INTO notes_fts(rowid, text, ents, place) VALUES (new.id, new.text,
+            (SELECT group_concat(value, ' ') FROM json_tree(new.entities) WHERE type NOT IN ('object','array')),
+            ifnull(new.map_name, '') || ' ' || ifnull(new.zone_name, '') || ' ' || ifnull(new.area_name, ''));
+    END;
+    INSERT INTO notes_fts(rowid, text, ents, place) SELECT id, text,
+        (SELECT group_concat(value, ' ') FROM json_tree(notes.entities) WHERE type NOT IN ('object','array')),
+        ifnull(map_name, '') || ' ' || ifnull(zone_name, '') || ' ' || ifnull(area_name, '') FROM notes;
     """,
 ]
 
@@ -150,9 +182,9 @@ class NotesStore:
         where = event.get("where") or {}
         with self.db:
             cur = self.db.execute(
-                "INSERT OR IGNORE INTO events(id, ts, owner_guid, type, map, zone, area, instance, x, y, z, data)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                (eid, ts, guid, etype, *[where.get(k) for k in WHERE_KEYS],
+                "INSERT OR IGNORE INTO events(id, ts, owner_guid, type, %s, data) VALUES (?,?,?,?,%s?)"
+                % (", ".join(WHERE_KEYS), "?," * len(WHERE_KEYS)),
+                (eid, ts, guid, etype, *[_where_val(where, k) for k in WHERE_KEYS],
                  json.dumps(event.get("data") or {}, ensure_ascii=False)))
             if cur.rowcount:
                 self._inserts += 1
@@ -224,9 +256,9 @@ class NotesStore:
             where = {k: last[k] for k in WHERE_KEYS} if last else {}
         with self.db:
             cur = self.db.execute(
-                "INSERT INTO notes(ts, owner_guid, kind, text, map, zone, area, instance, x, y, z,"
-                " entities, evidence, source, event_id, about_note_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (fmt_ts(ts), owner_guid, kind, redact(text), *[where.get(k) for k in WHERE_KEYS],
+                "INSERT INTO notes(ts, owner_guid, kind, text, %s, entities, evidence, source, event_id,"
+                " about_note_id) VALUES (?,?,?,?,%s?,?,?,?,?)" % (", ".join(WHERE_KEYS), "?," * len(WHERE_KEYS)),
+                (fmt_ts(ts), owner_guid, kind, redact(text), *[_where_val(where, k) for k in WHERE_KEYS],
                  json.dumps(entities, ensure_ascii=False), json.dumps(evidence, ensure_ascii=False),
                  source, event_id, about_note_id))
             note_id = cur.lastrowid
@@ -269,13 +301,18 @@ class NotesStore:
         every word is quoted. Numbers also match entity IDs, the note's map/instance and the
         data of events cited as evidence. Best match first, newest first on ties."""
         limit = max(1, min(int(limit), 100))
-        words = re.findall(r"\w+", str(query or ""))
-        if not words:  # no query: newest notes
+        query = str(query or "")
+        # "quoted parts" are phrases, the rest single words; only \w tokens ever reach FTS syntax
+        phrases = [re.findall(r"\w+", p) for p in re.findall(r'"([^"]*)"', query)]
+        words = re.findall(r"\w+", re.sub(r'"[^"]*"', " ", query))
+        terms = ['"%s"' % " ".join(p) for p in phrases if p] + ['"%s"' % w for w in words]
+        words += [w for p in phrases for w in p]
+        if not terms:  # no query: newest notes
             rows = self.db.execute("SELECT * FROM notes WHERE owner_guid=? ORDER BY ts DESC, id DESC LIMIT ?",
                                    (owner_guid, limit)).fetchall()
             return [_note_dict(r) for r in rows]
         numbers = sorted({int(w) for w in words if w.isdigit()})
-        match = " OR ".join('"%s"' % w for w in words)  # \w+ has no quotes, so this is safe
+        match = " OR ".join(terms)  # \w+ tokens contain no quotes, so this is safe
         rows = self.db.execute(
             "SELECT n.*, bm25(notes_fts) AS rank FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid"
             " WHERE notes_fts MATCH ? AND n.owner_guid=? ORDER BY rank, n.ts DESC, n.id DESC LIMIT ?",
@@ -326,7 +363,9 @@ class NotesStore:
                 text = "died (killer %s, entry %s)" % (d.get("killer_name") or "not a creature", d.get("killer_entry"))
             elif t == "map":
                 ids = {"map": r["map"], "from_map": d.get("from_map")}
-                text = "entered map %s (from map %s), instance %s" % (r["map"], d.get("from_map"), r["instance"])
+                place = place_name(_where(r))
+                text = "entered map %s%s (from map %s), instance %s" % (
+                    r["map"], " " + place if place else "", d.get("from_map"), r["instance"])
             elif t == "xp":
                 ids = {"entry": d.get("victim_entry")}
                 text = "gained %s XP (victim entry %s)" % (d.get("amount"), d.get("victim_entry"))
@@ -379,6 +418,10 @@ class NotesStore:
         if not items:
             return None
         text = "\n".join("%s %s" % (i["ts"], i["text"]) for i in items)
+        place = place_name(rep["where"])
+        if place:
+            text = "Place: %s (map %s, instance %s)\n" % (place, rep["where"].get("map"),
+                                                         rep["where"].get("instance")) + text
         entities = [dict(i["ids"], type=i["type"]) for i in items if i["ids"]]
         return self.add_note(owner_guid, "fact", text, evidence=[i["event_id"] for i in items], entities=entities,
                              where=rep["where"], source="server", about_note_id=report_id, ts=rep["ts"])
@@ -485,6 +528,22 @@ def _scan_log(path, since, until):
 
 
 # --- row helpers --------------------------------------------------------------------
+def _where_val(where, key):
+    v = where.get(key)
+    if key.endswith("_name"):
+        return str(v)[:200] if v else None  # names may be empty per contract: store NULL
+    return v
+
+
+def place_name(where):
+    """Distinct area, zone and map names: 'Black Rook Hold' or 'Dalaran, Broken Isles'."""
+    names = []
+    for k in ("area_name", "zone_name", "map_name"):
+        if where.get(k) and where[k] not in names:
+            names.append(where[k])
+    return ", ".join(names)
+
+
 def _where(row):
     return {k: row[k] for k in WHERE_KEYS if row[k] is not None}
 
