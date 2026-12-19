@@ -883,6 +883,22 @@ Bpay.Enabled = 1
 Shop.OpenToPlayers = 0
 
 #
+#     Companion.SpoolDir
+#        Description: Owner-only AI companion (#236, docs/companion/PROTOCOL.md). Absolute path of the
+#                     spool directory shared with the companion bridge. Empty = companion off.
+#        Default:     "" (off)
+
+Companion.SpoolDir = ""
+
+#
+#     Companion.OwnerAccounts
+#        Description: Comma-separated account IDs that may use .companion and .c. Empty = nobody.
+#        Example:     "1,5"
+#        Default:     ""
+
+Companion.OwnerAccounts = ""
+
+#
 #     Custom.GainHonorOnGuardKill
 #        Description: Set it to 1 to gain honor when you kill a guard.
 #                     Note that not all city guards will give you honor. It seems only capital and big city guards are flagged

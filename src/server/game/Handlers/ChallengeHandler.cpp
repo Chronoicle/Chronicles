@@ -159,6 +159,16 @@ void WorldSession::HandleStartChallengeMode(WorldPackets::ChallengeMode::StartCh
             return;
         }
 
+        // Same check as Scenario::CreateChallenge: refuse before anything changes (difficulty, teleport, group state).
+        if (MapChallengeModeEntry const* keyEntry = sMapChallengeModeStore.LookupEntry(_player->m_challengeKeyInfo.ID))
+        {
+            if (!ChallengeMgr::GetChallengeScenarioID(keyEntry))
+            {
+                ChatHandler(_player).PSendSysMessage("Error: This dungeon has no Mythic Keystone scenario.");
+                return;
+            }
+        }
+
         if (!_player->IsAlive())
         {
             ChatHandler(_player).PSendSysMessage("Error: Player not found or die.");
