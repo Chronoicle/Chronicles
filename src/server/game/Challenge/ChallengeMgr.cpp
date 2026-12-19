@@ -491,6 +491,9 @@ bool ChallengeMgr::GetStartPosition(uint32 mapID, float& x, float& y, float& z, 
         case 1753:  // Seat of the Triumvirate
             WorldSafeLocID = 6113;
             break;
+        case 1176:  // Shadowmoon Burial Grounds
+            WorldSafeLocID = 4713; // Shadowmoon Dungeon - Entrance Target (Inside)
+            break;
         default:
             break;
     }
@@ -556,6 +559,9 @@ uint32 ChallengeMgr::GetChallengeScenarioID(MapChallengeModeEntry const* challen
             break;
         case 234: // Return to Karazhan: Upper
             scenarioId = 1308;
+            break;
+        case 165: // Shadowmoon Burial Grounds; a difficulty 0 scenario_data row of map 1176 can override the difficulty 8 lookup
+            scenarioId = 428;
             break;
         default:
             break;
