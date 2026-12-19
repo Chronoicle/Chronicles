@@ -56,7 +56,8 @@ enum eEvents
     EVENT_DEMONIC_PORTAL_3      = 8,
     EVENT_CHECK_PLAYER          = 9,
     EVENT_STABILIZE_RIFT        = 10,
-    EVENT_SUMMON_GUARD          = 11
+    EVENT_SUMMON_GUARD          = 11,
+    EVENT_PHASE_FLIGHT_CHECK    = 12
 };
 
 enum ePhase
@@ -84,6 +85,7 @@ public:
         ObjectGuid CannonTargetGUID;
         bool _introDone1, _introDone2;
         bool eventCheckPlayer = false;
+        bool phaseChanging = false; // set from the health check until the boss lands after the portal flight
         uint8 evadePhase;
         uint8 vPhase;
         uint8 healthPct;
@@ -94,6 +96,7 @@ public:
             _Reset();
             me->SetReactState(REACT_AGGRESSIVE);
             eventCheckPlayer = false;
+            phaseChanging = false;
             evadePhase = 1;
             vPhase = 1;
             healthPct = 66;
@@ -265,13 +268,24 @@ public:
 
         void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType dmgType) override
         {
-            if (me->HealthBelowPct(healthPct))
+            // the hit that crosses the pending threshold starts the change itself (health is read before the hit)
+            if (!phaseChanging && healthPct && me->HealthBelowPctDamaged(healthPct, damage))
             {
+                phaseChanging = true;
                 vPhase = healthPct == 66 ? 2 : 3;
                 healthPct == 66 ? healthPct = 33 : healthPct = 0;
                 me->StopAttack(false, true);
                 me->KillAllDelayedCombats();
                 DefaultEvent(PHASE_CHANGE);
+            }
+
+            // until the boss has landed, hold it at the next threshold (1 hp after the last one): no change is skipped, no death in flight
+            if (phaseChanging)
+            {
+                uint64 floorHp = healthPct ? me->CountPctFromMaxHealth(healthPct) : 1;
+                uint64 room = me->GetHealth() > floorHp ? me->GetHealth() - floorHp : 0;
+                if (uint64(damage) > room)
+                    damage = uint32(room);
             }
         }
 
@@ -286,6 +300,8 @@ public:
                     else if (id == 7 && !healthPct)
                         evadePhase = 3;
 
+                    phaseChanging = false;
+                    events.CancelEvent(EVENT_PHASE_FLIGHT_CHECK);
                     DoResetThreat();
                     SetFlyMode(false);
                     me->RemoveAurasDueToSpell(SPELL_DEMONIC_PORTAL_SCALE);
@@ -384,6 +400,17 @@ public:
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100, false);
                         else
                             me->GetMotionMaster()->MovePath(me->GetEntry() * 100 + 1, false);
+                        // a path that is missing or ends before the landing node would keep the guard set: watch the flight
+                        events.RescheduleEvent(EVENT_PHASE_FLIGHT_CHECK, 3000);
+                        break;
+                    case EVENT_PHASE_FLIGHT_CHECK:
+                        // fires only when the boss is no longer on a waypoint path without having landed, never during the flight itself
+                        if (!phaseChanging)
+                            break;
+                        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == WAYPOINT_MOTION_TYPE)
+                            events.RescheduleEvent(EVENT_PHASE_FLIGHT_CHECK, 1000);
+                        else
+                            EnterEvadeMode();
                         break;
                     case EVENT_CHECK_PLAYER:
                         if (Unit* target = SelectTarget(SELECT_TARGET_NEAREST, 0, 30.0f, true))
