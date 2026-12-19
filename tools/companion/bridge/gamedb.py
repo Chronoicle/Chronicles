@@ -26,7 +26,7 @@ def _sql(query):
         where = f"Name1 LIKE CONCAT('%', CONVERT(UNHEX('{q.encode('utf-8').hex()}') USING utf8mb4), '%')"
     return ("SELECT Entry, Name1, IFNULL(Title, ''), "
             "CONCAT_WS(',', NULLIF(Displayid1, 0), NULLIF(Displayid2, 0), NULLIF(Displayid3, 0), NULLIF(Displayid4, 0)) "
-            f"FROM world.creature_template_wdb WHERE {where} ORDER BY Entry LIMIT {MAX_ROWS}")
+            f"FROM world.creature_template_wdb WHERE {where} ORDER BY Entry DESC LIMIT {MAX_ROWS}")
 
 
 def lookup_creature(query, run=subprocess.run):
