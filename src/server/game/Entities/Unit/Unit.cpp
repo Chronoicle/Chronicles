@@ -25167,7 +25167,13 @@ bool Unit::SetFeatherFall(bool enable)
 
 bool Unit::SetHover(bool enable, bool updateAnimationTier /*= true*/)
 {
-    if (enable == HasUnitMovementFlag(MOVEMENTFLAG_HOVER))
+    // A player moved by its own client keeps hover in the client's movement flags and position (it sends them back
+    // when it acks the packet below). The server never sets the flag for players, so "unhover" was skipped when the ack
+    // had not arrived yet and the player stayed in the air (Zen Meditation, #231): always send it for them. Nor does the
+    // server move such a player: raising its Z made the next movement packet look like a move, which interrupted
+    // channels such as Zen Meditation right after the cast.
+    bool const clientPlayer = IsPlayer() && ClientMovingPlayer(this);
+    if (!clientPlayer && enable == HasUnitMovementFlag(MOVEMENTFLAG_HOVER))
         return false;
 
     float hoverHeight = GetFloatValue(UNIT_FIELD_HOVER_HEIGHT);
@@ -25177,7 +25183,7 @@ bool Unit::SetHover(bool enable, bool updateAnimationTier /*= true*/)
         if (!IsLevitating())
             m_updateFlag |= UPDATEFLAG_PLAY_HOVER_ANIM;
         // SetMiscStandFlags(UNIT_BYTE1_FLAG_HOVER);
-        if (hoverHeight)
+        if (hoverHeight && !clientPlayer)
             UpdateHeight(GetPositionZ() + hoverHeight);
     }
     else
@@ -25185,7 +25191,7 @@ bool Unit::SetHover(bool enable, bool updateAnimationTier /*= true*/)
         if (!IsLevitating())
             m_updateFlag &= ~UPDATEFLAG_PLAY_HOVER_ANIM;
         // RemoveMiscStandFlags(UNIT_BYTE1_FLAG_HOVER);
-        if (hoverHeight)
+        if (hoverHeight && !clientPlayer)
         {
             float newZ = GetPositionZ() - hoverHeight;
             UpdateAllowedPositionZ(GetPositionX(), GetPositionY(), newZ);
@@ -25206,14 +25212,14 @@ bool Unit::SetHover(bool enable, bool updateAnimationTier /*= true*/)
         //! No need to check height on ascent
         if (!IsPlayer())
             AddUnitMovementFlag(MOVEMENTFLAG_HOVER);
-        if (hoverHeight)
+        if (hoverHeight && !clientPlayer)
             UpdateHeight(GetPositionZ() + hoverHeight);
     }
     else
     {
         if (!IsPlayer())
             RemoveUnitMovementFlag(MOVEMENTFLAG_HOVER);
-        if (hoverHeight && (!isDying() || GetTypeId() != TYPEID_UNIT))
+        if (hoverHeight && !clientPlayer && (!isDying() || GetTypeId() != TYPEID_UNIT))
         {
             float newZ = GetPositionZ() - hoverHeight;
             UpdateAllowedPositionZ(GetPositionX(), GetPositionY(), newZ);
