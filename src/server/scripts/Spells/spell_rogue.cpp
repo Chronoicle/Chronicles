@@ -480,15 +480,20 @@ class spell_rog_killing_spree : public SpellScriptLoader
                             if (effectTarget != caster && effectTarget->IsAlive() && caster->IsValidAttackTarget(effectTarget))
                                 validTargets.push_back(effectTarget);
 
-                    Unit* target = nullptr;
-                    if (!validTargets.empty())
-                        target = Trinity::Containers::SelectRandomContainerElement(validTargets);
-                    else if (Unit* nearby = caster->SelectNearbyTarget(nullptr, 10.0f)) // all spree targets died: next enemy within 10 yards of the rogue
-                        if (caster->IsValidAttackTarget(nearby))
-                            target = nearby;
-
-                    if(target)
+                    // All spree targets died: any attackable enemy within 10 yards of the rogue, the current victim included
+                    if (validTargets.empty())
                     {
+                        std::list<Unit*> nearbyUnits;
+                        caster->GetAttackableUnitListInRange(nearbyUnits, 10.0f);
+                        for (Unit* nearby : nearbyUnits)
+                            if (nearby != caster && caster->IsValidAttackTarget(nearby) && caster->IsWithinLOSInMap(nearby)
+                                && !nearby->isTotem() && !nearby->isSpiritService() && nearby->GetCreatureType() != CREATURE_TYPE_CRITTER)
+                                validTargets.push_back(nearby);
+                    }
+
+                    if (!validTargets.empty())
+                    {
+                        Unit* target = Trinity::Containers::SelectRandomContainerElement(validTargets);
                         caster->CastSpell(target, 57840, true);
                         caster->CastSpell(target, 57841, true);
                     }
