@@ -150,6 +150,16 @@ public:
             me->SetReactState(REACT_HELPER);
         }
 
+        // The spirits were summoned with their template model (11686 is invisible) and nothing gave them the
+        // monk's look, tint or stats aura (#239). Clone the monk onto them like the Transcendence spirit (#232),
+        // then add the tint and 138130, which RecalcStats needs for the spirit's attack power and damage.
+        void IsSummonedBy(Unit* summoner) override
+        {
+            summoner->CastSpell(me, 119051, true);                          // clone caster + mirror image data
+            me->CastSpell(me, entryId == 69792 ? 138081 : 138083, true);    // Earth / Fire spirit tint
+            me->CastSpell(me, 138130, true);                                // Storm, Earth, and Fire: spirit stats
+        }
+
         void RecalcDamage()
         {
             if (Player* plr = owner->ToPlayer())
