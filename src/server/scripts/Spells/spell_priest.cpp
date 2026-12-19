@@ -1659,6 +1659,16 @@ class spell_pri_prayer_of_mending_proc_aura : public AuraScript
 {
     PrepareAuraScript(spell_pri_prayer_of_mending_proc_aura);
 
+    // Jumps only when the holder takes damage (also fully absorbed damage), not on debuffs, misses or heal ticks
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        DamageInfo* damageInfo = eventInfo.GetDamageInfo();
+        if (!damageInfo || damageInfo->GetDamageType() == HEAL)
+            return false;
+
+        return damageInfo->GetDamage() > 0 || damageInfo->GetAbsorb() > 0;
+    }
+
     void OnProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/)
     {
         if (Unit* caster = GetCaster())
@@ -1677,6 +1687,7 @@ class spell_pri_prayer_of_mending_proc_aura : public AuraScript
 
     void Register() override
     {
+        DoCheckProc += AuraCheckProcFn(spell_pri_prayer_of_mending_proc_aura::CheckProc);
         OnEffectProc += AuraEffectProcFn(spell_pri_prayer_of_mending_proc_aura::OnProc, EFFECT_0, SPELL_AURA_DUMMY);
     }
 };
