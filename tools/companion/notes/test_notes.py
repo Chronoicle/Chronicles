@@ -1,6 +1,7 @@
 """Run: python -m unittest discover -s tools/companion/notes"""
 import contextlib
 import io
+import sqlite3
 import os
 import sys
 import tempfile
@@ -15,7 +16,8 @@ from notes import NotesStore, fmt_ts  # noqa: E402
 
 ME, OTHER = 123, 456
 T0 = datetime(2026, 12, 19, 21, 0, 0, tzinfo=timezone.utc)
-WHERE = {"map": 1501, "zone": 7805, "area": 7811, "instance": 7, "x": 1.0, "y": 2.0, "z": 3.0}
+WHERE = {"map": 1501, "map_name": "Black Rook Hold", "zone": 7805, "zone_name": "Black Rook Hold", "area": 7811,
+         "area_name": "", "instance": 7, "x": 1.0, "y": 2.0, "z": 3.0}
 _seq = [0]
 
 
@@ -149,6 +151,47 @@ class StoreTest(Base):
         self.assertEqual(self.s.search(ME, "98280"), [])
 
 
+class PlaceTest(Base):
+    def test_place_names_searchable(self):
+        k = ev("kill", 0, FELHOUND)
+        self.put(k)
+        brh = self.s.add_note(ME, "report", "BRH loot missing", event_id=k["id"], auto_facts=False)
+        dal = self.s.add_note(ME, "report", "vendor odd", where={"map": 1220, "map_name": "Broken Isles",
+                                                                 "zone_name": "Dalaran"}, auto_facts=False)
+        self.assertEqual([n["id"] for n in self.s.search(ME, "Black Rook Hold")], [brh])
+        self.assertEqual([n["id"] for n in self.s.search(ME, '"black rook hold"')], [brh])
+        self.assertEqual([n["id"] for n in self.s.search(ME, "rook")], [brh])
+        self.assertEqual([n["id"] for n in self.s.search(ME, '"Rook Black"')], [])  # phrase is ordered
+        self.assertEqual([n["id"] for n in self.s.search(ME, 'dalaran "broken isles"')], [dal])
+        n = self.s.note(ME, brh)
+        self.assertEqual(n["where"]["map_name"], "Black Rook Hold")
+        self.assertNotIn("area_name", n["where"])  # empty name stored as NULL
+        self.assertEqual(self.s.context(ME)[0]["where"]["zone_name"], "Black Rook Hold")
+
+    def test_report_fact_names_place(self):
+        self.put(ev("kill", 0, FELHOUND))
+        rep = self.s.add_note(ME, "report", "BRH felhound", ts=T0 + timedelta(seconds=30))
+        fact = self.s.related(ME, rep)[0]
+        self.assertTrue(fact["text"].startswith("Place: Black Rook Hold (map 1501, instance 7)"), fact["text"])
+
+    def test_migrates_v1_db(self):
+        old = os.path.join(self.dir, "old.db")
+        db = sqlite3.connect(old)
+        db.executescript("CREATE TABLE schema_version(version INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);"
+                         + notes.MIGRATIONS[0])
+        db.execute("INSERT INTO notes(ts, owner_guid, kind, text, map, entities) VALUES (?,?,?,?,?,?)",
+                   (fmt_ts(T0), ME, "report", "old felhound note", 1501, '[{"entry": 98280}]'))
+        db.commit()
+        db.close()
+        with NotesStore(old) as s:
+            self.assertEqual(s.db.execute("SELECT max(version) FROM schema_version").fetchone()[0], 2)
+            self.assertEqual(len(s.search(ME, "felhound")), 1)
+            self.assertEqual(len(s.search(ME, "98280")), 1)
+            s.ingest_event(ev("kill", 0, FELHOUND))
+            n = s.add_note(ME, "report", "BRH again", ts=T0 + timedelta(seconds=1))
+            self.assertIn(n, [h["id"] for h in s.search(ME, "Black Rook Hold")])
+
+
 class EvidenceTest(Base):
     def test_kill_without_loot(self):
         self.put(ev("kill", 0, FELHOUND), ev("xp", 0, {"amount": 900, "victim_entry": 98280}))
@@ -270,7 +313,7 @@ class CliTest(Base):
         rep = self.s.add_note(ME, "report", "that Felhound dropped nothing", ts=T0 + timedelta(seconds=90))
         self.s.add_note(ME, "guess", "loot template for 98280 may be empty", about_note_id=rep, source="ai")
         md = self.run_cli("--log", log, "export", str(rep), "--md")
-        for part in ("### Companion report #%d" % rep, "**Reporter:** owner", "**Where:** map 1501, zone 7805",
+        for part in ("### Companion report #%d" % rep, "**Reporter:** owner", "**Where:** Black Rook Hold, map 1501, zone 7805", "Place: Black Rook Hold (map 1501",
                      "> that Felhound dropped nothing", "**Observed facts**", "no loot event within 60 s",
                      "`entry 98280`", "**AI guesses** (hypotheses, not verified)",
                      "- GUESS: loot template for 98280 may be empty", "**Log excerpts**", "```text"):

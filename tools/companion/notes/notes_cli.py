@@ -12,7 +12,7 @@ import sys
 from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from notes import NotesStore, parse_ts  # noqa: E402
+from notes import NotesStore, parse_ts, place_name  # noqa: E402
 
 LOG_BEFORE_MIN, LOG_AFTER_MIN, LOG_EXCERPT = 10, 1, 40
 
@@ -30,6 +30,8 @@ def _where(w):
     if not w:
         return "unknown"
     parts = ["%s %s" % (k, w[k]) for k in ("map", "zone", "area", "instance") if k in w]
+    if place_name(w):
+        parts.insert(0, place_name(w))
     if all(k in w for k in ("x", "y", "z")):
         parts.append("x %.1f y %.1f z %.1f" % (w["x"], w["y"], w["z"]))
     return ", ".join(parts)
