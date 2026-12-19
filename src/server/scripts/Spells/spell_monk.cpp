@@ -1006,9 +1006,29 @@ class spell_monk_transcendence : public SpellScriptLoader
                 }
             }
 
+            // The spirit (54569, summon type "mirror copy") got neither the monk's look nor its ghost visual, and nothing
+            // kept it in place (#232): clone the caster onto it, add the visual and root it where it was cast.
+            void HandleAfterCast()
+            {
+                Unit* caster = GetCaster();
+                if (!caster || !caster->m_SummonSlot[17])
+                    return;
+
+                Creature* spirit = caster->GetMap()->GetCreature(caster->m_SummonSlot[17]);
+                if (!spirit)
+                    return;
+
+                caster->CastSpell(spirit, 119051, true); // Transcendence: clone caster + mirror image data
+                spirit->CastSpell(spirit, 119053, true); // Transcendence: spirit visual
+                spirit->StopMoving();
+                spirit->GetMotionMaster()->Clear();
+                spirit->SetControlled(true, UNIT_STATE_ROOT);
+            }
+
             void Register() override
             {
                 BeforeCast += SpellCastFn(spell_monk_transcendence_SpellScript::HandleBeforeCast);
+                AfterCast += SpellCastFn(spell_monk_transcendence_SpellScript::HandleAfterCast);
                 OnCheckCast += SpellCheckCastFn(spell_monk_transcendence_SpellScript::CheckElevation);
             }
         };
