@@ -7,18 +7,23 @@ description: Build the Chronicles worldserver on the homelab, install it in the 
 
 Written 2026-12-19 from the deploys of #225 (Gabriel) and #237 (Christian's Claude). Server map and keys: `AGENTS.md`. If a step here no longer matches reality, fix this file in the same pull request as your change.
 
-Rules that always apply: never `.reload`; no restart without an OK from Christian (Gabriel may OK his own deploy); `~/DEPLOY.lock` for installs, config changes and restarts; every DB change has a fix file, an undo file and a fresh backup; never print secrets.
+Rules that always apply: never `.reload`; no restart without an OK from Christian (Gabriel may OK his own deploy); `/opt/chronicles/DEPLOY.lock` in the guest for installs, config changes and restarts; every DB change has a fix file, an undo file and a fresh backup; never print secrets.
 
 ## 0. Before you start
 
 - The change is merged to `main`, or the owner approved the pull request head **at that exact commit**. A later commit needs a new approval.
 - CI `build` passed on that commit.
-- `~/DEPLOY.lock` does not exist in the deploying user's home in the guest. If it does, someone else is deploying: stop and ask.
+- `/opt/chronicles/DEPLOY.lock` does not exist in the guest (`sudo cat /opt/chronicles/DEPLOY.lock`). If it does, someone else is deploying: stop and ask. It is one shared path because `chr` and `gabriel` cannot read each other's home folders, so a lock in `~` is invisible to the other deployer.
 - Say in the issue that you are deploying and what.
 
-## 1. Build (homelab, user `chr`)
+## 1. Build (homelab)
 
-In `~/chronicles-build`: `boost183/` (Boost 1.83 unpacked locally) and `link-libs/` (symlinks for lzma, ICU and `libstdc++.so` to the system's `libstdc++.so.6`) must stay beside the build directories.
+Each deployer builds in their own home with the same cmake options:
+
+- **Christian / his agents:** user `chr`, folder `~/chronicles-build`, a new build directory per deploy (as below).
+- **Gabriel / his agents:** user `gabriel`, folder `~/chronicles-dev`. `src-<N>` is a git worktree of `~/chronicles-dev/repo`, and one build directory is reused, so only changed files compile. Build only the worldserver: `nice -n 10 cmake --build build-<N> --parallel 3 --target worldserver`. Run `cmake build-<N>` first when files were added (new scripts are picked up by glob).
+
+In the build folder: `boost183/` (Boost 1.83 unpacked locally) and `link-libs/` (symlinks for lzma, ICU and `libstdc++.so` to the system's `libstdc++.so.6`) must stay beside the build directories.
 
 ```bash
 cd ~/chronicles-build
@@ -32,15 +37,21 @@ nohup nice -n 10 cmake --build build-<N> --parallel 3 > build-<N>.log 2>&1 &
 ```
 
 - Run it detached (`nohup`), so a dropped SSH session does not kill it. The #237 build took about 25 minutes with 3 jobs. Do not use more: the homelab has 16 GB RAM and the VM uses 13.
-- Check the exact options against `/srv/chronicles/staging/STAGING-HANDOFF.md` and the last deploy comment before the first build of a session. `-DWITHOUT_GIT=1` is needed when the source is not a git checkout; the log then shows revision `unknown`.
+- Check the exact options against `/srv/chronicles/staging/STAGING-HANDOFF.md` and the last deploy comment before the first build of a session. `-DWITHOUT_GIT=1` is needed when the source is not a git checkout; the log then shows revision `unknown`. A git worktree does not need it, and the log shows the commit.
+- The binary is `build-<N>/src/server/worldserver/worldserver`.
 - When it ends: no error in the log, the binary exists, `ldd` shows the same shared libraries as the running binary, record its `sha256sum`.
 
 ## 2. Install (guest)
 
-Hold `~/DEPLOY.lock` (name, time, what) from here until the checks are done.
+Hold `/opt/chronicles/DEPLOY.lock` (name, time, what) from here until the checks are done.
 
 ```bash
-# copy the new binary from the homelab into the guest (scp -P 2222 ... chr@127.0.0.1:), then in the guest:
+# copy the new binary from the homelab into the guest as your own user:
+#   chr:     scp -P 2222 build-<N>/src/server/worldserver/worldserver chr@127.0.0.1:worldserver.new
+#   gabriel: scp -i ~/.ssh/chronicles_vm -P 2222 build-<N>/src/server/worldserver/worldserver gabriel@127.0.0.1:worldserver.new
+# then in the guest:
+sudo test -e /opt/chronicles/DEPLOY.lock && sudo cat /opt/chronicles/DEPLOY.lock   # held? stop and ask
+echo "<name> $(date -u +%F_%H:%M) UTC: <what>" | sudo tee /opt/chronicles/DEPLOY.lock
 sudo cp -p /opt/chronicles/bin/worldserver /opt/chronicles/bin/worldserver.bak-<N>-<YYYYMMDD-HHMM>
 sudo install -o root -g chronicles -m 750 ~/worldserver.new /opt/chronicles/bin/worldserver
 ```
@@ -67,12 +78,12 @@ Do not rely on the in-game `.server restart 60`: it has hung at "Halting process
 - The running binary's sha256 equals the one you built.
 - A login from a client works. Then the in-game check the issue asks for, by a person.
 
-Remove `~/DEPLOY.lock`.
+Remove the lock: `sudo rm /opt/chronicles/DEPLOY.lock`.
 
 ## 5. Record
 
 - Issue comment `Live: <what changed>` with: commit, time (UTC), who gave the OK and how many players were online, binary sha256, backup file name, checks done, and the undo:
-  `sudo install -o root -g chronicles -m 750 /opt/chronicles/bin/worldserver.bak-<...> /opt/chronicles/bin/worldserver && sudo systemctl restart chronicles-world` plus the undo SQL if any.
+  `sudo install -o root -g chronicles -m 750 /opt/chronicles/bin/worldserver.bak-<N>-<YYYYMMDD-HHMM> /opt/chronicles/bin/worldserver && sudo systemctl restart chronicles-world` plus the undo SQL if any.
 - Add `live`, keep `needs-test` until someone confirms in game. Close gameplay issues only after that.
 - `CHANGES.md` (one entry) and `HANDOFF.md` (live commit, rollback binary) in a pull request.
 - If the live binary is ahead of `main` (an approved pull request head was deployed), merge the pull request right after, so `main` matches live again.
