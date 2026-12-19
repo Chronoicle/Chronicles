@@ -13,4 +13,4 @@ Private World of Warcraft: Legion 7.3.5 (build 26972) server, based on [LegionCo
 
 This repository holds the server core with all Chronicles changes: premium system, custom scripts, crash fixes, creature scaling and dungeon/boss fixes.
 
-Working on this repository (people and AI agents): the rules, server map, build/deploy steps and current status live on the server in `~/AGENTS.md`, `~/HANDOFF.md` and `~/CHANGES.md`. Every change is a commit with a message saying who changed what and why.
+Working on this repository (people and AI agents): the rules, server map and build/deploy steps are in `AGENTS.md`, the current state in `HANDOFF.md`, what went live in `CHANGES.md`, and the current direction (matching uwow.biz Legion x100) in `docs/uwow-parity.md`. Every change is a commit with a message saying who changed what and why.

@@ -3,6 +3,9 @@ name: crash-triage
 description: Find the cause of a worldserver crash on the live Chronicles server from its gdb crash log - the crashing thread, the exact instruction (addr2line/objdump on the running binary; symbols but no debug info), what happened just before it in Server.log - and fix it. Use when the owner says the server crashed or a new ~/crashes/ file appears.
 ---
 
+> **Written for the old Contabo server (gone since December 2026).** Hosts, users, paths and tmux sessions below no longer exist. Current server map and deploy routine: `AGENTS.md`. Keep this file for the method, not for the commands.
+
+
 # Crash triage
 
 The server runs under gdb in `~/legion/bin/worldserver_loop.sh` (tmux session `world`, only on the server). On a crash

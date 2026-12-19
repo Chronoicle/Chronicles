@@ -3,6 +3,9 @@ name: deploy
 description: Build the worldserver on the live Chronicles server, restart it when the owner says "restart now", and do the go-live checklist (changelog, issues, board, reporters, CHANGES/HANDOFF). Use for every core/script change that has to reach the live server.
 ---
 
+> **Written for the old Contabo server (gone since December 2026).** Hosts, users, paths and tmux sessions below no longer exist. Current server map and deploy routine: `AGENTS.md`. Keep this file for the method, not for the commands.
+
+
 # Build, restart, go live
 
 Rules that always apply (details in AGENTS.md / docs/SESSION_GUIDE.md): never `.reload`; restart only when the owner
