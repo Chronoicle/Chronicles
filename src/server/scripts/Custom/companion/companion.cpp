@@ -16,6 +16,7 @@
 #include "Chat.h"
 #include "Config.h"
 #include "Creature.h"
+#include "DB2Stores.h"
 #include "Errors.h"
 #include "Group.h"
 #include "GroupReference.h"
@@ -163,11 +164,27 @@ std::deque<Reply> g_replies;
 std::atomic<uint32> g_pendingReplies{ 0 };
 std::atomic<uint32> g_seq{ 0 };
 
+// enUS client names (DB2 LocalizedString::Get falls back to enUS, "" when missing).
+std::string Name(LocalizedString const* str)
+{
+    return str ? str->Get(LOCALE_enUS) : "";
+}
+
+std::string AreaName(uint32 id)
+{
+    AreaTableEntry const* area = id ? sAreaTableStore.LookupEntry(id) : nullptr;
+    return area ? Name(area->AreaName) : "";
+}
+
 std::string WhereJson(Player* p)
 {
     Map* map = p->FindMap();
+    MapEntry const* mapEntry = sMapStore.LookupEntry(p->GetMapId());
+    uint32 zone = p->GetZoneId(), area = p->GetAreaId();
     std::ostringstream ss;
-    ss << "{\"map\":" << p->GetMapId() << ",\"zone\":" << p->GetZoneId() << ",\"area\":" << p->GetAreaId()
+    ss << "{\"map\":" << p->GetMapId() << ",\"map_name\":" << Js(mapEntry ? Name(mapEntry->MapName) : "")
+       << ",\"zone\":" << zone << ",\"zone_name\":" << Js(AreaName(zone))
+       << ",\"area\":" << area << ",\"area_name\":" << Js(AreaName(area))
        << ",\"instance\":" << p->GetInstanceId() << ",\"x\":" << Num(p->GetPositionX()) << ",\"y\":" << Num(p->GetPositionY())
        << ",\"z\":" << Num(p->GetPositionZ()) << ",\"o\":" << Num(p->GetOrientation())
        << ",\"difficulty\":" << (map ? uint32(map->GetDifficultyID()) : 0) << "}";
