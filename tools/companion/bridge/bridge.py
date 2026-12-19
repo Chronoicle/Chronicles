@@ -20,12 +20,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "notes"))
-try:
-    from notes import NotesStore
-    STUB = False
-except ImportError:  # W3's module not there yet: in-memory stand-in for local runs/tests
-    from _stub_notes import NotesStore
-    STUB = True
+from notes import NotesStore, parse_ts, redact  # noqa: E402  W3's store owns facts and redaction
 
 log = logging.getLogger("bridge")
 
@@ -37,12 +32,11 @@ RATE_PER_MIN = 30
 REPLY_LINE_BYTES = 255
 REPLY_MAX_LINES = 8
 CONTEXT_EVENTS = 40          # newest context events put in the prompt
-FACT_TYPES = {"death", "quest_accept", "quest_reward", "spell_fail", "map"}
 OFFLINE = "Saved. AI offline."
+BUSY = "Saved. AI busy, ask again in a minute."
 MAX_TEXT_BYTES = 500
 # event id is used as a reply file name: digits only, never a path
 ID_RE = re.compile(r"^[0-9]{1,20}-[0-9]{1,20}-[0-9]{1,10}$")
-SECRET_RE = re.compile(r"(?i)\b(password|passwd|pwd|token|secret|api[_-]?key|key)\b\s*[:=]\s*\S+")
 
 PERSONA = (
     "You are the Scribe, a terse in-world companion who follows the owner of the Chronicles "
@@ -162,11 +156,6 @@ def fit_reply(text):
     return "\n".join(out[:REPLY_MAX_LINES]) or "..."
 
 
-def redact(text):
-    """Mask password=/token:/key= style values before text is stored, sent to the AI or whispered."""
-    return SECRET_RE.sub(lambda m: m.group(1) + "=[redacted]", text)
-
-
 def clean_text(v):
     return redact(cut_bytes(v, MAX_TEXT_BYTES)) if isinstance(v, str) else ""
 
@@ -177,9 +166,8 @@ def short(s, n=60):
 
 
 class Bridge:
-    def __init__(self, spool, store, provider, log_files=()):
+    def __init__(self, spool, store, provider):
         self.spool, self.store, self.provider = spool, store, provider
-        self.log_files = list(log_files)
         self.calls = collections.deque()
         os.makedirs(os.path.join(spool, "replies"), exist_ok=True)
 
@@ -261,10 +249,8 @@ class Bridge:
         self.store.ingest_event(ev)
         t, owner = ev["type"], int(ev["owner"]["guid"])
         data = ev.get("data") or {}
-        if t in FACT_TYPES:
-            self.store.add_note(owner, "fact", f"{t}: {short(json.dumps(data, ensure_ascii=False), 300)}",
-                                event_id=ev["id"], evidence=(ev["id"],), entities=self._entities(data),
-                                where=ev.get("where"), source="server")
+        if t in ("say", "note") and not clean_text(data.get("text")).strip():
+            self.reply(ev, "Nothing to save: add some text.")
         elif t == "say":
             self.reply(ev, self.do_say(ev, owner, clean_text(data.get("text"))))
         elif t == "note":
@@ -274,11 +260,6 @@ class Bridge:
             self.reply(ev, f"Noted: {short(text)}")
         elif t == "search":
             self.reply(ev, self.do_search(owner, clean_text(data.get("query"))))
-
-    @staticmethod
-    def _entities(data):
-        keys = ("entry", "guid", "item", "quest", "spell", "killer_entry", "victim_entry")
-        return tuple(f"{k}:{data[k]}" for k in keys if data.get(k))
 
     def _ctx_ids(self, owner):
         return tuple(e.get("id") for e in self.store.context(owner, 15)[-20:] if e.get("id"))
@@ -316,13 +297,13 @@ class Bridge:
                  f"{short(json.dumps(e.get('data') or {}, ensure_ascii=False), 120)}" for e in ctx]
         parts = [f"Owner location: {json.dumps(ev.get('where') or {})}",
                  "Recent server events (observed facts):\n" + ("\n".join(lines) or "(none)")]
-        hits = self.store.search(owner, text, 5)
+        hits = [h for h in self.store.search(owner, text, 6) if h.get("event_id") != ev["id"]][:5]
         if hits:
             parts.append("Earlier notes:\n" + "\n".join(
                 f"#{h.get('id')} {h.get('kind')}: {short(h.get('text', ''), 200)}" for h in hits))
-        if self.log_files and ctx:
+        if ctx:
             try:
-                ll = self.store.log_lines(owner, ctx[0].get("ts"), ev.get("ts"), ev.get("where"))[-15:]
+                ll = self.store.log_lines(owner, parse_ts(ev["ts"]) - datetime.timedelta(minutes=15), ev.get("ts"), ev.get("where"))[-15:]
                 if ll:
                     parts.append("Worldserver log excerpt (observed):\n" + "\n".join(short(redact(x), 200) for x in ll))
             except Exception as e:
@@ -342,7 +323,7 @@ class Bridge:
         if self.provider is None:
             return offline("no key")
         if not self._rate_ok():
-            return offline("rate limit", "Saved. AI busy, ask again in a minute.")
+            return offline("rate limit", BUSY)
         prompt, known_ids = self._prompt(ev, owner, text)
         log.debug("prompt for %s:\n%s", ev["id"], prompt)
         messages = [{"role": "user", "content": prompt}]
@@ -374,14 +355,16 @@ class Bridge:
             res["content"] = self.do_search(owner, clean_text(str(inp.get("query", ""))))
         elif use.get("name") == "save_note" and inp.get("kind") in ("report", "guess") and inp.get("text"):
             # only cite events the bridge actually showed the model
-            evidence = [i for i in inp.get("evidence_event_ids") or [] if i in known_ids]
+            evidence = [i for i in inp.get("evidence_event_ids") or [] if i in known_ids][:20]
+            about = None
             if inp["kind"] == "guess":
                 if turn["report"] is None:  # a guess always points at a report
                     turn["report"] = self.store.add_note(owner, "report", text, event_id=ev["id"],
                                                          where=ev.get("where"), source="player")
-                evidence.append(f"note:{turn['report']}")
+                about = turn["report"]
             nid = self.store.add_note(owner, inp["kind"], clean_text(str(inp["text"])), event_id=ev["id"],
-                                      evidence=tuple(evidence), where=ev.get("where"), source="ai")
+                                      evidence=tuple(evidence), where=ev.get("where"), source="ai",
+                                      about_note_id=about)
             if inp["kind"] == "report":
                 turn["report"] = nid
             res["content"] = f"saved note #{nid}"
@@ -403,8 +386,6 @@ def main(argv=None):
     logging.basicConfig(stream=sys.stderr, level=logging.DEBUG if a.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
 
-    if STUB:
-        log.warning("tools/companion/notes/notes.py not found: using in-memory stub, notes are NOT kept")
     if a.fake:
         provider = FakeProvider(save_note={"kind": "guess", "text": "Fake guess.", "evidence_event_ids": []})
     else:
@@ -412,13 +393,10 @@ def main(argv=None):
         provider = AnthropicProvider(key, a.model) if key else None
         if provider is None:
             log.warning("no API key; running offline (notes still saved)")
-    try:
-        store = NotesStore(os.path.join(a.spool, "notes.db"), log_files=a.log) if a.log \
-            else NotesStore(os.path.join(a.spool, "notes.db"))
-    except TypeError:
-        log.warning("notes module takes no log_files; ignoring --log")
-        store = NotesStore(os.path.join(a.spool, "notes.db"))
-    bridge = Bridge(a.spool, store, provider, a.log)
+    store = NotesStore(os.path.join(a.spool, "notes.db"))
+    for path in a.log:
+        store.add_log_source(path)
+    bridge = Bridge(a.spool, store, provider)
     log.info("bridge up: spool=%s model=%s provider=%s", a.spool, a.model,
              type(provider).__name__ if provider else "offline")
     while True:

@@ -7,8 +7,8 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bridge  # noqa: E402
-from _stub_notes import NotesStore  # noqa: E402
+import bridge  # noqa: E402  (puts ../notes on sys.path)
+from notes import NotesStore  # noqa: E402
 
 OWNER = {"guid": 123, "account": 1, "name": "Chronoicle"}
 WHERE = {"map": 1501, "zone": 7805, "area": 7811, "instance": 7, "x": 1.0, "y": 2.0, "z": 3.0}
@@ -33,10 +33,16 @@ class BridgeTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.spool = self.tmp.name
         os.makedirs(os.path.join(self.spool, "events"))
-        self.store = NotesStore()
+        self.store = NotesStore(os.path.join(self.spool, "notes.db"))
 
     def tearDown(self):
+        self.store.close()
         self.tmp.cleanup()
+
+    def notes(self, kind=None):
+        rows = self.store.db.execute("SELECT id FROM notes ORDER BY id").fetchall()
+        out = [self.store.note(123, r["id"]) for r in rows]
+        return [n for n in out if kind is None or n["kind"] == kind]
 
     def make(self, provider=None):
         return bridge.Bridge(self.spool, self.store, provider)
@@ -60,7 +66,7 @@ class BridgeTest(unittest.TestCase):
         self.append("20261219-22.jsonl", line(c))
         self.assertEqual(br.poll(), 1)
         self.assertEqual(br.poll(), 0)
-        self.assertEqual(list(self.store.events), [a["id"], b["id"], c["id"]])
+        self.assertEqual([e["id"] for e in self.store.context(123)], [a["id"], b["id"], c["id"]])
         with open(os.path.join(self.spool, "bridge.offset")) as f:
             self.assertEqual(json.load(f), {"file": "20261219-22.jsonl", "offset": len(line(c))})
 
@@ -79,13 +85,15 @@ class BridgeTest(unittest.TestCase):
         self.assertIn("the felhound dropped no loot", prompt)
         # second call carries the tool_result for the save_note call
         self.assertEqual(fake.calls[1][-1]["content"][0]["tool_use_id"], "toolu_fake1")
-        kinds = {n["kind"]: n for n in self.store.notes}
+        kinds = {n["kind"]: n for n in self.notes()}
         self.assertEqual(kinds["guess"]["source"], "ai")
         self.assertIn(kill["id"], kinds["guess"]["evidence"])
         self.assertNotIn("999-1-1", kinds["guess"]["evidence"])  # invented evidence dropped
-        self.assertIn(f"note:{kinds['report']['id']}", kinds["guess"]["evidence"])  # guess -> report
-        self.assertEqual([n["source"] for n in self.store.notes if n["kind"] == "chat"], ["player", "ai"])
-        self.assertNotIn("fact", kinds)
+        self.assertEqual(kinds["guess"]["about_note_id"], kinds["report"]["id"])  # guess -> report
+        self.assertEqual(kinds["report"]["text"], "the felhound dropped no loot, bug?")
+        self.assertEqual(kinds["fact"]["about_note_id"], kinds["report"]["id"])  # store's snapshot
+        self.assertEqual(kinds["fact"]["source"], "server")
+        self.assertEqual([n["source"] for n in self.notes("chat")], ["player", "ai"])
 
     def test_note(self):
         e = ev(1, "note", text="Quest 12345 giver missing in Suramar")
@@ -93,7 +101,7 @@ class BridgeTest(unittest.TestCase):
         fake = bridge.FakeProvider()
         self.make(fake).poll()
         self.assertEqual(self.reply(e)["text"], "Noted: Quest 12345 giver missing in Suramar")
-        n = self.store.notes[-1]
+        n = self.notes("report")[-1]
         self.assertEqual((n["kind"], n["source"], n["event_id"]), ("report", "player", e["id"]))
         self.assertIn("123-1766178843120-0", n["evidence"])
         self.assertEqual(fake.calls, [])  # no AI
@@ -106,6 +114,7 @@ class BridgeTest(unittest.TestCase):
         self.make().poll()
         text = self.reply(e)["text"]
         self.assertRegex(text, r"^#1 \d{4}-\d\d-\d\d report: Felhound loot missing$")
+        self.assertNotIn("other owner", text)
         e2 = ev(2, "search", query="nothing here")
         self.append("20261219-21.jsonl", line(e2))
         self.make().poll()
@@ -117,8 +126,7 @@ class BridgeTest(unittest.TestCase):
             self.append("20261219-21.jsonl", line(e))
             self.make(provider).poll()
             self.assertEqual(self.reply(e)["text"], "Saved. AI offline.")
-            self.assertEqual(self.store.notes[-1]["kind"], "report")
-            self.assertEqual(self.store.notes[-1]["text"], f"boss {i} evades")
+            self.assertEqual(self.notes("report")[-1]["text"], f"boss {i} evades")
 
     def test_rate_limit(self):
         br = self.make(bridge.FakeProvider())
@@ -126,7 +134,8 @@ class BridgeTest(unittest.TestCase):
         e = ev(1, "say", text="hi")
         self.append("20261219-21.jsonl", line(e))
         br.poll()
-        self.assertIn("busy", self.reply(e)["text"])
+        self.assertEqual(self.reply(e)["text"], "Saved. AI busy, ask again in a minute.")
+        self.assertEqual(self.notes("report")[-1]["text"], "hi")
         self.assertEqual(br.provider.calls, [])
 
     def test_key_file_permission_refusal(self):
@@ -156,7 +165,7 @@ class BridgeTest(unittest.TestCase):
         e = ev(1, "note", text="login fails, password=hunter2 token: abc")
         self.append("20261219-21.jsonl", line(e))
         self.make().poll()
-        for text in (self.store.notes[-1]["text"], self.reply(e)["text"]):
+        for text in (self.notes("report")[-1]["text"], self.reply(e)["text"]):
             self.assertNotIn("hunter2", text)
             self.assertNotIn("abc", text)
         long = "\n".join(["ä" * 300] * 12)
@@ -182,14 +191,24 @@ class BridgeTest(unittest.TestCase):
             with self.assertRaises(bridge.ProviderError):
                 bridge.AnthropicProvider("sk-x", "m").complete([], [])
 
-    def test_facts_from_events(self):
-        e = ev(1, "death", killer_entry=98280, killer_name="Felhound")
-        self.append("20261219-21.jsonl", line(e))
-        self.make().poll()
-        n = self.store.notes[-1]
-        self.assertEqual((n["kind"], n["source"], n["event_id"]), ("fact", "server", e["id"]))
-        self.assertIn("killer_entry:98280", n["entities"])
+    def test_log_excerpt_in_prompt(self):
+        logf = os.path.join(self.spool, "Server.log")
+        with open(logf, "w") as f:
+            f.write("2026-12-19 21:14:00 Creature 98280 evade bug for player 123 password=hunter2\n")
+        self.store.add_log_source(logf)
+        say = ev(2, "say", text="boss evades")
+        fake = bridge.FakeProvider()
+        self.append("20261219-21.jsonl", line(ev(1, "kill", entry=98280)) + line(say))
+        self.make(fake).poll()
+        prompt = fake.calls[0][0]["content"]
+        self.assertIn("Server.log:", prompt)
+        self.assertIn("evade bug", prompt)
+        self.assertNotIn("hunter2", prompt)
 
+    def test_bridge_writes_no_facts_for_plain_events(self):
+        self.append("20261219-21.jsonl", line(ev(1, "death", killer_entry=98280, killer_name="Felhound")))
+        self.make().poll()
+        self.assertEqual(self.notes(), [])
 
 if __name__ == "__main__":
     unittest.main()
