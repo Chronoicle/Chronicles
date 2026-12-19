@@ -32643,6 +32643,9 @@ bool Player::AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore cons
         }
         else
         {
+            if (TurnIntoArtifactPower(lootItem->item.ItemID, lootItem->count)) // (#230)
+                continue;
+
             ItemPosCountVec dest;
             InventoryResult msg = CanStoreNewItem(bag, slot, dest, lootItem->item.ItemID, lootItem->count);
             if (msg != EQUIP_ERR_OK && slot != NULL_SLOT)
@@ -32657,7 +32660,6 @@ bool Player::AutoStoreLoot(uint8 bag, uint8 slot, uint32 loot_id, LootStore cons
 
             Item* pItem = StoreNewItem(dest, lootItem->item.ItemID, true, lootItem->item.RandomPropertiesID, GuidSet(), lootItem->item.ItemBonus.BonusListIDs, lootItem->item.ItemBonus.Context);
             SendNewItem(pItem, lootItem->count, false, false, broadcast);
-            AutoUseArtifactPowerItem(pItem, lootItem->count);
         }
     }
     if (max_slot > 0)
@@ -32746,17 +32748,24 @@ void Player::StoreLootItem(uint8 lootSlot, Loot* loot)
     // TC_LOG_DEBUG("loot", "Player::StoreLootItem ItemID %u count %u objEntry %u", ItemID, count, objEntry);
     SpecialLootLogs(loot->LootSourceGuid, ItemID);
 
-    ItemPosCountVec dest;
-    InventoryResult msg = CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, item->item.ItemID, item->count, NULL, bool(qitem));
-    if (msg != EQUIP_ERR_OK)
-    {
-        SendEquipError(msg, NULL, NULL, item->item.ItemID);
-        return;
-    }
+    // Artifact Power items are not stored: their power goes to the player's artifacts at once, even with full bags (#230)
+    bool const artifactPower = !qitem && TurnIntoArtifactPower(item->item.ItemID, item->count);
 
-    Item* newitem = StoreNewItem(dest, item->item.ItemID, true, item->item.RandomPropertiesID, item->GetAllowedLooters(), item->item.ItemBonus.BonusListIDs, item->item.ItemBonus.Context);
-    if (!newitem)
-        return;
+    Item* newitem = nullptr;
+    if (!artifactPower)
+    {
+        ItemPosCountVec dest;
+        InventoryResult msg = CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, item->item.ItemID, item->count, NULL, bool(qitem));
+        if (msg != EQUIP_ERR_OK)
+        {
+            SendEquipError(msg, NULL, NULL, item->item.ItemID);
+            return;
+        }
+
+        newitem = StoreNewItem(dest, item->item.ItemID, true, item->item.RandomPropertiesID, item->GetAllowedLooters(), item->item.ItemBonus.BonusListIDs, item->item.ItemBonus.Context);
+        if (!newitem)
+            return;
+    }
 
     if (qitem)
     {
@@ -32787,13 +32796,20 @@ void Player::StoreLootItem(uint8 lootSlot, Loot* loot)
         }
     }
 
-    newitem->dungeonEncounterID = loot->dungeonEncounterID;
-
     //if only one person is supposed to loot the item, then set it to looted
     if (!item->freeforall)
         item->is_looted = true;
 
     --loot->unlootedCount;
+
+    if (artifactPower)
+    {
+        UpdateAchievementCriteria(CRITERIA_TYPE_LOOT_ITEM, item->item.ItemID, item->count);
+        UpdateAchievementCriteria(CRITERIA_TYPE_LOOT_TYPE, loot->loot_type, item->count);
+        return;
+    }
+
+    newitem->dungeonEncounterID = loot->dungeonEncounterID;
 
     if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item->item.ItemID))
     {
@@ -32818,8 +32834,6 @@ void Player::StoreLootItem(uint8 lootSlot, Loot* loot)
 
     //AddTrackingQuestIfNeeded(loot->LootSourceGuid);
 	sScriptMgr->OnLootItem(this, newitem, item->count);
-
-    AutoUseArtifactPowerItem(newitem, item->count);
 }
 
 uint8 Player::CalculateTalentsPoints() const
@@ -35378,53 +35392,93 @@ Item* Player::GetArtifactWeapon()
     return nullptr;
 }
 
-// Looted Artifact Power items are used at once, without a cast (#224). Only when the item's on-use spell gives power
-// to the equipped artifact (same checks as Spell::CheckCast); anything else stays in the bags as before.
-void Player::AutoUseArtifactPowerItem(Item* item, uint32 count)
+// Artifact Power items are turned into power the moment the player gets them, without being stored (#230): the item's
+// on-use power goes to every artifact the player owns (equipped, bags, bank) whose category matches, so full bags do
+// not matter. Without a matching artifact the item is stored as before.
+static SpellEffectInfo const* GetArtifactPowerEffect(uint32 itemId)
 {
-    if (!item || !count)
-        return;
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId);
+    if (!proto)
+        return nullptr;
 
-    Item* artifact = GetArtifactWeapon();
-    if (!artifact)
-        return;
-
-    ArtifactEntry const* artifactEntry = sArtifactStore.LookupEntry(artifact->GetTemplate()->GetArtifactID());
-    if (!artifactEntry)
-        return;
-
-    SpellInfo const* powerSpell = nullptr;
-    for (ItemEffectEntry const* effectData : item->GetTemplate()->Effects)
+    for (ItemEffectEntry const* effectData : proto->Effects)
     {
         if (effectData->TriggerType != ITEM_SPELLTRIGGER_ON_USE)
             continue;
 
-        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(effectData->SpellID);
-        if (!spellInfo)
-            continue;
-
-        for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
-        {
-            SpellEffectInfo const* effect = spellInfo->GetEffect(i);
-            if (!effect || (effect->Effect != SPELL_EFFECT_GIVE_ARTIFACT_POWER && effect->Effect != SPELL_EFFECT_GIVE_ARTIFACT_POWER_NO_BONUS))
-                continue;
-
-            if (uint32(effect->MiscValue) != artifactEntry->ArtifactCategoryID)
-                return; // power for another artifact (e.g. the fishing artifact): keep the item
-
-            powerSpell = spellInfo;
-        }
+        if (SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(effectData->SpellID))
+            for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
+                if (SpellEffectInfo const* effect = spellInfo->GetEffect(i))
+                    if (effect->Effect == SPELL_EFFECT_GIVE_ARTIFACT_POWER || effect->Effect == SPELL_EFFECT_GIVE_ARTIFACT_POWER_NO_BONUS)
+                        return effect;
     }
 
-    if (!powerSpell)
-        return;
+    return nullptr;
+}
 
-    // Triggered (no cast time, cooldown or GCD) but with the cast item, so the item's knowledge level scales the power
-    // and Spell::TakeCastItem uses the item up. One cast per looted item; the stack is destroyed by the last one.
-    uint32 uses = std::min(count, item->GetCount());
-    for (uint32 i = 0; i < uses; ++i)
-        if (CastSpell(this, powerSpell, TriggerCastFlags(TRIGGERED_FULL_MASK & ~TRIGGERED_IGNORE_CAST_ITEM), item) != SPELL_CAST_OK)
-            break;
+// Every artifact the player owns of one category. Only the item that holds the power counts, not the off hand of a pair.
+std::vector<Item*> Player::GetArtifactsOfCategory(uint32 artifactCategoryId) const
+{
+    std::vector<Item*> artifacts;
+    auto check = [&](Item* item)
+    {
+        if (!item || !item->GetTemplate() || sDB2Manager.IsChildItem(item->GetEntry()))
+            return;
+
+        if (uint32 artifactId = item->GetTemplate()->GetArtifactID())
+            if (ArtifactEntry const* entry = sArtifactStore.LookupEntry(artifactId))
+                if (entry->ArtifactCategoryID == artifactCategoryId)
+                    artifacts.push_back(item);
+    };
+
+    for (uint8 i = EQUIPMENT_SLOT_START; i < GetInventoryEndSlot(); ++i)
+        check(GetItemByPos(INVENTORY_SLOT_BAG_0, i));
+
+    for (uint8 i = BANK_SLOT_ITEM_START; i < BANK_SLOT_ITEM_END; ++i)
+        check(GetItemByPos(INVENTORY_SLOT_BAG_0, i));
+
+    auto checkBag = [&](uint8 bagSlot)
+    {
+        if (Bag* bag = GetBagByPos(bagSlot))
+            for (uint32 j = 0; j < bag->GetBagSize(); ++j)
+                check(bag->GetItemByPos(j));
+    };
+
+    for (uint8 i = INVENTORY_SLOT_BAG_START; i < INVENTORY_SLOT_BAG_END; ++i)
+        checkBag(i);
+
+    for (uint8 i = BANK_SLOT_BAG_START; i < BANK_SLOT_BAG_END; ++i)
+        checkBag(i);
+
+    return artifacts;
+}
+
+bool Player::CanTurnIntoArtifactPower(uint32 itemId) const
+{
+    SpellEffectInfo const* effect = GetArtifactPowerEffect(itemId);
+    return effect && !GetArtifactsOfCategory(uint32(effect->MiscValue)).empty();
+}
+
+// Gives every matching artifact the full power of `count` items. Returns false (and gives nothing) when there is none.
+bool Player::TurnIntoArtifactPower(uint32 itemId, uint32 count)
+{
+    SpellEffectInfo const* effect = GetArtifactPowerEffect(itemId);
+    if (!effect || !count)
+        return false;
+
+    std::vector<Item*> artifacts = GetArtifactsOfCategory(uint32(effect->MiscValue));
+    if (artifacts.empty())
+        return false;
+
+    // With no source item, Item::GiveArtifactXp scales by the player's current Artifact Knowledge, the level the item
+    // would have been created with. The "no bonus" effect gets no category, so no knowledge scaling.
+    uint64 amount = uint64(std::max(0, int32(effect->CalcValue(this))));
+    uint32 category = effect->Effect == SPELL_EFFECT_GIVE_ARTIFACT_POWER ? uint32(effect->MiscValue) : 0;
+    for (Item* artifact : artifacts)
+        for (uint32 i = 0; i < count; ++i)
+            artifact->GiveArtifactXp(amount, nullptr, category);
+
+    return true;
 }
 
 // Quest artifact power (#192): the equipped artifact, else the first artifact in the bags (a freshly rewarded
@@ -37365,7 +37419,8 @@ void Player::DeliveryRewardPack(uint32 rewardPackID)
             ItemID = 140457;
 
         ItemPosCountVec dest;
-        if (CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, ItemID, xItemEntry->ItemQuantity) == EQUIP_ERR_OK)
+        bool const artifactPower = TurnIntoArtifactPower(ItemID, xItemEntry->ItemQuantity); // honor rewards (#230)
+        if (!artifactPower && CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, ItemID, xItemEntry->ItemQuantity) == EQUIP_ERR_OK)
             SendNewItem(StoreNewItem(dest, ItemID, true), xItemEntry->ItemQuantity, true, false, true);
     }
 

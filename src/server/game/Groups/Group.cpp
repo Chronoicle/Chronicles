@@ -1583,13 +1583,15 @@ void Group::CountTheRoll(Rolls::iterator rollI)
 
                 ItemPosCountVec dest;
                 LootItem* item = &(roll->itemSlot >= loot->items.size() ? loot->quest_items[roll->itemSlot - loot->items.size()] : loot->items[roll->itemSlot]);
-                InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->item.ItemID, item->count);
+                bool const artifactPower = player->TurnIntoArtifactPower(roll->item.ItemID, item->count); // (#230)
+                InventoryResult msg = artifactPower ? EQUIP_ERR_OK : player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->item.ItemID, item->count);
                 if (msg == EQUIP_ERR_OK)
                 {
                     item->is_looted = true;
                     loot->NotifyItemRemoved(roll->itemSlot);
                     loot->unlootedCount--;
-                    player->StoreNewItem(dest, roll->item.ItemID, true, item->item.RandomPropertiesID, item->GetAllowedLooters(), item->item.ItemBonus.BonusListIDs, item->item.ItemBonus.Context);
+                    if (!artifactPower)
+                        player->StoreNewItem(dest, roll->item.ItemID, true, item->item.RandomPropertiesID, item->GetAllowedLooters(), item->item.ItemBonus.BonusListIDs, item->item.ItemBonus.Context);
                 }
                 else
                 {
@@ -1633,13 +1635,15 @@ void Group::CountTheRoll(Rolls::iterator rollI)
                 if (rollvote == GREED)
                 {
                     ItemPosCountVec dest;
-                    InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->item.ItemID, item->count);
+                    bool const artifactPower = player->TurnIntoArtifactPower(roll->item.ItemID, item->count); // (#230)
+                    InventoryResult msg = artifactPower ? EQUIP_ERR_OK : player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->item.ItemID, item->count);
                     if (msg == EQUIP_ERR_OK)
                     {
                         item->is_looted = true;
                         loot->NotifyItemRemoved(roll->itemSlot);
                         loot->unlootedCount--;
-                        player->StoreNewItem(dest, roll->item.ItemID, true, item->item.RandomPropertiesID, item->GetAllowedLooters(), item->item.ItemBonus.BonusListIDs, item->item.ItemBonus.Context);
+                        if (!artifactPower)
+                            player->StoreNewItem(dest, roll->item.ItemID, true, item->item.RandomPropertiesID, item->GetAllowedLooters(), item->item.ItemBonus.BonusListIDs, item->item.ItemBonus.Context);
                     }
                     else
                     {
