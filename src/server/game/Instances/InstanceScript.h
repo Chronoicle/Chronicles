@@ -346,6 +346,7 @@ class TC_GAME_API InstanceScript : public ZoneScript
         void SetChallenge(Challenge* challenge);
         Challenge* GetChallenge() const;
         bool IsChallenge() const;
+        bool IsChallengeRunning() const;
         void ResetChallengeMode();
 
         void AddChallengeModeChests(ObjectGuid chestGuid, uint8 chestLevel);

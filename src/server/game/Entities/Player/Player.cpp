@@ -25423,7 +25423,7 @@ void Player::ResurectUsingRequestData()
     {
         if (InstanceScript* instanceScript = GetInstanceScript())
         {
-            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallenge()) // a keystone run uses charges on trash too
+            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallengeRunning()) // a running keystone uses charges on trash too
             {
                 if (instanceScript->CanUseCombatResurrection())
                     instanceScript->ConsumeCombatResurrectionCharge();
@@ -28722,8 +28722,8 @@ void Player::AddSpellAndCategoryCooldowns(SpellInfo const* spellInfo, uint32 ite
 {
     if (spellInfo->IsBattleResurrection())
         if (InstanceScript* instanceScript = GetInstanceScript())
-            if ((instanceScript->IsEncounterInProgress() && instanceScript->instance->IsRaid()) || instanceScript->IsChallenge())
-                return; // shared charges instead of the personal cooldown (raid boss fight, keystone run)
+            if ((instanceScript->IsEncounterInProgress() && instanceScript->instance->IsRaid()) || (instanceScript->IsChallengeRunning() && spellInfo->HasEffect(SPELL_EFFECT_RESURRECT)))
+                return; // shared charges instead of the personal cooldown (raid boss fight; resurrection spells in a running keystone, not the Soulstone buff)
 
     // init cooldown values
     uint32 categoryId = 0;

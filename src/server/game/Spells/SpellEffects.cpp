@@ -6808,9 +6808,11 @@ void Spell::EffectSelfResurrect(SpellEffIndex effIndex)
 
     player->SpawnCorpseBones();
 
-    //if (m_spellInfo->IsBattleResurrection())
-    //    if (InstanceScript* instanceScript = player->GetInstanceScript())
-    //        instanceScript->ConsumeCombatResurrectionCharge();
+    // Battle resurrection (Use Soulstone): uses a shared charge in a running keystone or boss fight, like an accepted resurrection (Player::ResurectUsingRequestData)
+    if (m_spellInfo->IsBattleResurrection() && player->GetMap()->IsDungeon())
+        if (InstanceScript* instanceScript = player->GetInstanceScript())
+            if (instanceScript->IsEncounterInProgress() || instanceScript->IsChallengeRunning())
+                instanceScript->ConsumeCombatResurrectionCharge();
 }
 
 void Spell::EffectSkinning(SpellEffIndex /*effIndex*/)
