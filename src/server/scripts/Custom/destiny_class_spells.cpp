@@ -2176,7 +2176,7 @@ class spell_rog_stealth : public SpellScriptLoader
                 {
                     if (Aura* masterOfSubtletyAura = GetTarget()->GetAura(SPELL_ROGUE_MASTER_OF_SUBTLETY_DAMAGE_PERCENT))
                     {
-                        masterOfSubtletyAura->SetMaxDuration(masterOfSubtletyPassive->GetAmount());
+                        masterOfSubtletyAura->SetMaxDuration(int32(masterOfSubtletyPassive->GetAmount() * IN_MILLISECONDS)); // amount is seconds (5)
                         masterOfSubtletyAura->RefreshDuration();
                     }
                 }
