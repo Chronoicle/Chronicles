@@ -10,15 +10,14 @@ python3 bridge.py --spool /home/wow/companion-spool --key-file /home/wow/.config
     [--model claude-haiku-5-5] [--log /home/wow/legion/logs/Server.log]... [--once] [--verbose]
 ```
 
-- `--fake`: canned provider, no network (local tests).
+- `--fake`: no network. Uses W4's `tools/companion/tests/fake_provider.py` (mode from `COMPANION_FAKE_MODE`, default `guess`) when present, else a built-in canned provider.
 - `--once`: process pending lines and exit. Without it the bridge polls every second.
 - `--verbose`: debug logging, which includes full prompts. Leave it off in production.
 - No key file, HTTP error or 20 s timeout: the owner's text is saved as a `report` and the reply is
   "Saved. AI offline.". More than 30 AI calls per minute: saved, reply "AI busy".
-- Requires `tools/companion/notes/notes.py` (W3). Without it the bridge warns and uses an in-memory stub
-  (`_stub_notes.py`) that keeps nothing.
+- Requires `tools/companion/notes/notes.py` (W3): the store also writes fact snapshots and redacts secrets.
 
-Tests: `python3 -m unittest test_bridge -v` (no network).
+Tests: `python3 tools/companion/run_tests.py` (all parts) or `python3 -m unittest test_bridge -v` here (no network). Entry point for harnesses: `bridge.run_once(spool, provider=...)`.
 
 ## Key file
 

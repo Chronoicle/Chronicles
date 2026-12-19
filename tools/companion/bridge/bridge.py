@@ -166,8 +166,9 @@ def short(s, n=60):
 
 
 class Bridge:
-    def __init__(self, spool, store, provider):
-        self.spool, self.store, self.provider = spool, store, provider
+    def __init__(self, spool, provider=None, store=None):
+        self.spool, self.provider = spool, provider
+        self.store = store if store is not None else NotesStore(os.path.join(spool, "notes.db"))
         self.calls = collections.deque()
         os.makedirs(os.path.join(spool, "replies"), exist_ok=True)
 
@@ -189,6 +190,9 @@ class Bridge:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"file": name, "offset": off}, f)
         os.replace(tmp, self._offset_path())
+
+    def run_once(self):
+        return self.poll()
 
     def poll(self):
         """Process every complete line not yet seen. Returns number of lines handled."""
@@ -234,6 +238,10 @@ class Bridge:
             g = ev["owner"]["guid"]
             if not isinstance(g, int) or isinstance(g, bool) or g <= 0:
                 raise ValueError("bad owner guid")
+            if ev.get("v") != 1:
+                raise ValueError("unknown version")
+            if ev["id"].split("-")[0] != str(g):
+                raise ValueError("id does not start with owner guid")
         except (ValueError, KeyError, TypeError) as e:
             if raw.strip():
                 log.warning("%s: skipping bad line (%s)", where, e)
@@ -303,7 +311,8 @@ class Bridge:
                 f"#{h.get('id')} {h.get('kind')}: {short(h.get('text', ''), 200)}" for h in hits))
         if ctx:
             try:
-                ll = self.store.log_lines(owner, parse_ts(ev["ts"]) - datetime.timedelta(minutes=15), ev.get("ts"), ev.get("where"))[-15:]
+                since = parse_ts(ev["ts"]) - datetime.timedelta(minutes=15)
+                ll = self.store.log_lines(owner, since, ev["ts"], ev.get("where"))[-15:]
                 if ll:
                     parts.append("Worldserver log excerpt (observed):\n" + "\n".join(short(redact(x), 200) for x in ll))
             except Exception as e:
@@ -342,8 +351,8 @@ class Bridge:
                 messages.append({"role": "assistant", "content": resp["content"]})
                 messages.append({"role": "user", "content": [
                     self._run_tool(u, ev, owner, text, known_ids, turn) for u in uses]})
-        except ProviderError as e:
-            return offline(str(e))
+        except Exception as e:  # any provider failure (ours raise ProviderError) = AI offline
+            return offline(str(e) if isinstance(e, ProviderError) else type(e).__name__)
         answer = redact(answer) or "Saved."
         self.store.add_note(owner, "chat", answer, event_id=ev["id"], source="ai")
         return answer
@@ -373,6 +382,26 @@ class Bridge:
         return res
 
 
+def run_once(spool, provider=None, store=None):
+    """Process every complete event line in the spool, then return the number handled."""
+    b = Bridge(spool, provider, store)
+    try:
+        return b.run_once()
+    finally:
+        if store is None:
+            b.store.close()
+
+
+def fake_provider():
+    """--fake: W4's fake (tools/companion/tests/fake_provider.py, mode from COMPANION_FAKE_MODE) if present."""
+    sys.path.insert(0, os.path.join(HERE, "..", "tests"))
+    try:
+        import fake_provider as fp
+        return fp.FakeProvider(os.environ.get("COMPANION_FAKE_MODE", "guess"))
+    except ImportError:
+        return FakeProvider(save_note={"kind": "guess", "text": "Fake guess.", "evidence_event_ids": []})
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Chronicles companion bridge")
     ap.add_argument("--spool", required=True)
@@ -387,7 +416,7 @@ def main(argv=None):
                         format="%(asctime)s %(levelname)s %(message)s")
 
     if a.fake:
-        provider = FakeProvider(save_note={"kind": "guess", "text": "Fake guess.", "evidence_event_ids": []})
+        provider = fake_provider()
     else:
         key = read_key(a.key_file)
         provider = AnthropicProvider(key, a.model) if key else None
@@ -396,7 +425,7 @@ def main(argv=None):
     store = NotesStore(os.path.join(a.spool, "notes.db"))
     for path in a.log:
         store.add_log_source(path)
-    bridge = Bridge(a.spool, store, provider)
+    bridge = Bridge(a.spool, provider, store)
     log.info("bridge up: spool=%s model=%s provider=%s", a.spool, a.model,
              type(provider).__name__ if provider else "offline")
     while True:

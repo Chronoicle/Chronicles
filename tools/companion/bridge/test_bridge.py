@@ -45,7 +45,7 @@ class BridgeTest(unittest.TestCase):
         return [n for n in out if kind is None or n["kind"] == kind]
 
     def make(self, provider=None):
-        return bridge.Bridge(self.spool, self.store, provider)
+        return bridge.Bridge(self.spool, provider, self.store)
 
     def append(self, name, data):
         with open(os.path.join(self.spool, "events", name), "ab") as f:
