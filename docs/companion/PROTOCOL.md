@@ -45,12 +45,13 @@ except at the end of the file; readers keep any partial last line for the next r
 
 ## Event line (worldserver to bridge)
 
-Every line has these fields:
+Every line has these fields. `id` matches `^\d+-\d+-\d+$` (it becomes the reply file name):
 
 ```json
 {"v":1,"id":"<owner_guid>-<unix_ms>-<seq>","ts":"2026-12-19T21:14:03.120Z","type":"kill",
  "owner":{"guid":123,"account":1,"name":"Chronoicle"},
- "where":{"map":1501,"zone":7805,"area":7811,"instance":7,"x":1.0,"y":2.0,"z":3.0,"o":0.0,"difficulty":2},
+ "where":{"map":1501,"map_name":"Black Rook Hold","zone":7805,"zone_name":"Black Rook Hold","area":7811,
+           "area_name":"...","instance":7,"x":1.0,"y":2.0,"z":3.0,"o":0.0,"difficulty":2},
  "data":{}}
 ```
 
@@ -73,7 +74,8 @@ Every line has these fields:
 | `currency` | currency changed | `{"currency":1220,"count":100}` |
 | `spell_fail` | owner's cast failed | `{"spell":12345,"result":12}` |
 
-Text fields are UTF-8, at most 500 bytes, cut at a character boundary. W1 may add fields to `data`; nobody removes
+`map_name`, `zone_name` and `area_name` come from the client data (enUS) and may be empty. The notes store indexes
+them, so a search for a place name finds notes made there. Text fields are UTF-8, at most 500 bytes, cut at a character boundary. W1 may add fields to `data`; nobody removes
 or renames one without changing this file.
 
 ## Reply file (bridge to worldserver)
@@ -91,12 +93,17 @@ owner is offline it drops the reply after logging it at debug level (the note is
 ```python
 store = NotesStore(path)                       # opens or creates <spool>/notes.db, schema migrations inside
 store.ingest_event(event: dict) -> None        # every spool line, idempotent on event id
-store.add_note(owner_guid, kind, text, *, event_id=None, evidence=(), entities=(), where=None, source="player") -> int
+store.add_note(owner_guid, kind, text, *, event_id=None, evidence=(), entities=(), where=None, source="player",
+               about_note_id=None, ts=None, auto_facts=True) -> int
+    # a report automatically gets one linked server fact snapshot (5 most relevant events of the prior 900 s);
+    # a guess needs about_note_id (the same owner's report) and source="ai"; a fact never has source="player"
     # kind: "report" (what the player said), "fact" (observed by the server: events, log lines),
     #       "guess" (AI hypothesis, never shown as fact), "chat" (conversation turn, kept for context)
 store.context(owner_guid, minutes=15, limit=200) -> list[dict]   # recent events for the AI prompt
 store.search(owner_guid, query, limit=10) -> list[dict]          # FTS over notes, newest first on ties
 store.log_lines(owner_guid, since, until, where=None) -> list[str]  # matching worldserver log lines (see below)
+store.add_log_source(path, utc_offset_minutes=0)                    # register a worldserver log once
+# readers open NotesStore(path, readonly=True); one NotesStore per thread
 ```
 
 Every note row keeps: id, ts, owner_guid, kind, text, where (map/zone/area/instance/x/y/z), entities (entry, guid,
@@ -114,7 +121,8 @@ excerpts.
   configurable, default `claude-haiku-5-5` for speed; key from a file. `--fake` uses W4's fake provider.
 - For `say`: prompt = companion persona + owner's text + `store.context()` + relevant `store.search()` hits. The model
   may call two tools only: `save_note(kind, text, evidence_event_ids)` with kind `report` or `guess`, and
-  `search_notes(query)`. Facts are stored by the bridge from events, never invented by the model.
+  `search_notes(query)`. Facts come only from the notes store (the report snapshot), never from the model and never from the bridge.
 - AI down, timeout (20 s) or no key: store the owner's text as a `report` note, reply "Saved. AI offline." and keep
   going. Retry nothing automatically except the next message.
-- Rate limit: one request in flight per owner, and at most 30 requests per minute overall.
+- Rate limit: one request in flight per owner, and at most 30 requests per minute overall. Over the limit: store the
+  text as a report and reply "Saved. AI busy, ask again in a minute."
