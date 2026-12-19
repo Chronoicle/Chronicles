@@ -473,17 +473,27 @@ class spell_rog_killing_spree : public SpellScriptLoader
             {
                 if (Unit* caster = GetCaster())
                 {
-                    Unit* target = GetTarget();
-                    GuidList targets = GetAura()->GetEffectTargets();
+                    // Only living, attackable enemies from the spree's targets; the aura holder is the rogue itself, never a target
+                    std::vector<Unit*> validTargets;
+                    for (ObjectGuid const& targetGuid : GetAura()->GetEffectTargets())
+                        if (Unit* effectTarget = ObjectAccessor::GetUnit(*caster, targetGuid))
+                            if (effectTarget != caster && effectTarget->IsAlive() && caster->IsValidAttackTarget(effectTarget))
+                                validTargets.push_back(effectTarget);
 
-                    if(!targets.empty())
+                    // All spree targets died: any attackable enemy within 10 yards of the rogue, the current victim included
+                    if (validTargets.empty())
                     {
-                        ObjectGuid targetGuid = Trinity::Containers::SelectRandomContainerElement(targets);
-                        if(Unit* effectTarget = ObjectAccessor::GetUnit(*caster, targetGuid))
-                            target = effectTarget;
+                        std::list<Unit*> nearbyUnits;
+                        caster->GetAttackableUnitListInRange(nearbyUnits, 10.0f);
+                        for (Unit* nearby : nearbyUnits)
+                            if (nearby != caster && caster->IsValidAttackTarget(nearby) && caster->IsWithinLOSInMap(nearby)
+                                && !nearby->isTotem() && !nearby->isSpiritService() && nearby->GetCreatureType() != CREATURE_TYPE_CRITTER)
+                                validTargets.push_back(nearby);
                     }
-                    if(target)
+
+                    if (!validTargets.empty())
                     {
+                        Unit* target = Trinity::Containers::SelectRandomContainerElement(validTargets);
                         caster->CastSpell(target, 57840, true);
                         caster->CastSpell(target, 57841, true);
                     }
