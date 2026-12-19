@@ -9163,6 +9163,10 @@ bool Player::RewardHonor(Unit* victim, uint32 groupsize, int32 honor, bool pvpto
         if (!victim || victim == this || victim->HasAuraType(SPELL_AURA_NO_PVP_CREDIT))
             return false;
 
+        // Dungeon creatures must not award PvP kill credit via the elite or guard rules.
+        if (victim->ToCreature() && GetMap()->IsDungeon() && !GetMap()->IsRaid() && !GetMap()->IsScenario())
+            return false;
+
         victimGuid = victim->GetGUID();
 
         if (Player* plrVictim = victim->ToPlayer())
