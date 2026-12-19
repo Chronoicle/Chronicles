@@ -20,6 +20,7 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "notes"))
+sys.path.insert(0, HERE)  # python3 -I (the service) leaves the script folder off sys.path
 from notes import NotesStore, parse_ts, redact  # noqa: E402  W3's store owns facts and redaction
 import gamedb  # noqa: E402  read-only creature lookup (--gamedb)
 
