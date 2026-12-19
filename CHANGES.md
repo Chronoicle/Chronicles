@@ -2,6 +2,10 @@
 
 Format: `date — who — what — status — undo`. Core code changes are also git commits in `~/LegionCore`.
 
+## 2026-12-19 (new realm: homelab VM behind the Gigahost gateway)
+
+- Claude (Christian's lead session, Orca team) - restart 18:33 UTC (owner "restart now", 1 player online): `main` at 7ae1118. Keystone crash guard and random-pool rule (#252), Shadowmoon Burial Grounds keystone code (#252), fixes #257 #258 #259 #261 #262 #263 #264 #267 #268 #269 #270 #271, experience rates x100 (#247, config). Not tested in game at deploy time. No changelog post (no Discord bot). Undo: `/opt/chronicles/bin/worldserver.bak-pre7ae1118-20261219-1830`; rates: `worldserver.conf.bak-rates247-20261219-1645`.
+
 ## 2026-11-03 (Oslo)
 
 - Claude (desktop team dev-owner, dev-check review) — live since the VPS reboot 2026-10-28 15:16 UTC (not a planned restart): fc6dd67 PvP weapon damage template gets the item level scalar, 9fa5276 Pet::setDeathState null checks (Revive Pet crash); changelog 1567106405259808901 posted 2026-11-03 together with #194 Travar (live since the 10-18 reboot). Staged (built 2026-11-03, live next restart): b1b116d removes the temporary #70 Concordance log — undo: git revert

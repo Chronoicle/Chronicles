@@ -7,15 +7,15 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 ## Where we are
 
 - **One public realm, "Chronicles"**, at `chronicles-wow.com` since 2026-12-16: Gigahost gateway, then the homelab VM. Server map and access are in `AGENTS.md`.
-- **The live worldserver is still 5f5c501** (PR #237, deployed 2026-12-19 02:18 UTC). Rollback binary `/opt/chronicles/bin/worldserver.bak-pre237-20261219-0217`.
-- **`main` is ahead of live**: the crash guard for keystones, thirteen gameplay fixes and two keystone code changes were merged on 2026-12-19 (list below). None of it has been built on the homelab, deployed or tested in game. One build, one deploy and one restart (owner's "restart now") bring it live.
-- **Staged config, applies at the next restart of any kind:** experience rates 3 to 100 in the guest's `worldserver.conf` (#247). Backup `worldserver.conf.bak-rates247-20261219-1645`. Reputation, drop, honor and gold stay at 1 (owner).
+- **The live worldserver is `main` at 7ae1118**, deployed 2026-12-19 18:33 UTC (owner: "restart now"). Binary sha256 `18a6bb2419c232c7...`. Rollback binary `/opt/chronicles/bin/worldserver.bak-pre7ae1118-20261219-1830` (the #237 build).
+- Live with that deploy: the keystone crash guard, the Shadowmoon Burial Grounds keystone code, the fixes #257, #258, #259, #261, #262, #263, #264, #267, #268, #269, #270, #271 and the x100 experience rate (#247). **None of it is tested in game yet**; each issue has its test and is labelled `live` + `needs-test`.
+- **Merged but not applied:** the SQL of #266 (`sql/custom/fix_266_hunters_advantage.sql`). Apply it together with #255 and #265, then one restart.
 - **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244, behind the findings below).
 - No deploy lock is held.
 
-## Merged on 2026-12-19, not deployed
+## Deployed on 2026-12-19 18:33 UTC (main at 7ae1118)
 
-Each was written by a team member, reviewed by a different model (GPT) and built by GitHub. None is tested in game. The in-game test for each is in its issue.
+Each was written by a team member, reviewed by a different model (GPT) and built by GitHub. None is tested in game yet. The in-game test for each is in its issue.
 
 | Issue | Change |
 |---|---|
@@ -50,7 +50,7 @@ Each was written by a team member, reviewed by a different model (GPT) and built
 Plan: `Documents\Codex\uwow-parity-20261219\wodkeys\PLAN.md` on the owner's desktop. Owner decisions: Legion rewards, creatures scale to 110 only inside keys, uwow's retuned spell rows only if test runs need them, weight 6.5 once a dungeon is tested, Grimrail Depot last.
 
 Still missing before a key run works in Shadowmoon Burial Grounds:
-1. Deploy `main`, then apply the data SQL of #255.
+1. Apply the data SQL of #255 (the crash guard is live now), then restart.
 2. Font of Power (246779), start door (239323) and end chest (252676) spawns in map 1176; their positions have to be taken in game with `.gps`. The chest has no loot yet.
 3. Scaling: the creatures are level 100 to 103 with a fixed scaling row.
 4. Test with `.addmythickey 1176 <level>`; only then give the map a weight.
@@ -80,7 +80,8 @@ Confirmed and not started: #275 spell charges ignore haste while recharging (nee
 
 ## Waiting for the owner
 
-- **"restart now"** after a homelab build of `main`: brings the merged fixes and the x100 experience rate live. Then the SQL of #266, #255 and #265 can be applied (each needs a restart to take effect).
+- In-game tests of what went live on 2026-12-19 (see the issues labelled `live` + `needs-test`).
+- OK to apply the SQL of #266, #255 and #265 and a second "restart now".
 - #248: the measuring runs on uwow.
 - The custom items and item-level bonus lists that uwow's Legion x100 sends as hotfixes (4,149 items, 260 bonus rows): port or not.
 - #260 and #278: fix or leave.
