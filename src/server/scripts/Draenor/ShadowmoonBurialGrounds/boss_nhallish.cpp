@@ -209,7 +209,7 @@ struct boss_nhallish : public BossAI
                 break;
             case EVENT_PLANAR_SHIFT:
                 DoCast(SPELL_PLANAR_SHIFT);
-                events.RescheduleEvent(EVENT_PLANAR_SHIFT, 70000);
+                events.RescheduleEvent(EVENT_PLANAR_SHIFT, 81000);
                 break;
             case EVENT_SOUL_STEAL:
                 me->StopAttack();
