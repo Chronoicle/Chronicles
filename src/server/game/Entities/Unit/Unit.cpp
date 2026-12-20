@@ -19998,7 +19998,17 @@ bool Unit::SpellProcTriggered(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect*
                     {
                         _duration += aura->GetDuration();
                         if (_duration < aura->GetMaxDuration())
+                        {
                             aura->SetDuration(_duration, true);
+                            // Contagion 233494 lasts as long as the caster's longest Unstable Affliction (#277): follow a lengthened UA (T21 251847)
+                            if (Aura* contagion = target->GetAura(233494, GetGUID()))
+                                if (contagion->GetDuration() < aura->GetDuration())
+                                {
+                                    if (contagion->GetMaxDuration() < aura->GetDuration())
+                                        contagion->SetMaxDuration(aura->GetDuration());
+                                    contagion->SetDuration(aura->GetDuration());
+                                }
+                        }
                     }
                     check = true;
                 }
