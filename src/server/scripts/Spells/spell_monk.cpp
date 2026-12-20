@@ -3039,6 +3039,39 @@ public:
 	}
 };
 
+// 116670 - Vivify
+// The spell_target_filter rows for 116670 keep players only, sort them by distance from the target and cut the list
+// to 3, or 4 while the caster has Lunar Glide 217153. The legendary gives that extra target only during Uplifting
+// Trance 197206. The filter runs after this hook, so without Trance cut the list to the base 3 here the same way.
+class spell_monk_vivify : public SpellScript
+{
+    PrepareSpellScript(spell_monk_vivify);
+
+    enum
+    {
+        SPELL_MONK_LUNAR_GLIDE          = 217153,
+        SPELL_MONK_UPLIFTING_TRANCE     = 197206
+    };
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetExplTargetUnit();
+        if (!caster || !target || !caster->HasAura(SPELL_MONK_LUNAR_GLIDE) || caster->HasAura(SPELL_MONK_UPLIFTING_TRANCE))
+            return;
+
+        targets.remove_if(Trinity::UnitTypeCheck(false, 1 << TYPEID_PLAYER));
+        targets.sort(Trinity::UnitSortDistance(true, target));
+        if (targets.size() > 3) // base count of the filter row
+            targets.resize(3);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_monk_vivify::FilterTargets, EFFECT_1, TARGET_UNIT_DEST_AREA_ALLY);
+    }
+};
+
 void AddSC_monk_spell_scripts()
 {
     new spell_monk_clone_cast();
@@ -3098,5 +3131,6 @@ void AddSC_monk_spell_scripts()
     RegisterAuraScript(spell_monk_tigereye_brew);
     RegisterSpellScript(spell_monk_breath_of_fire);
     RegisterAuraScript(spell_monk_t20_brew_2p);
+    RegisterSpellScript(spell_monk_vivify);
 	new spell_monk_fixate();
 }
