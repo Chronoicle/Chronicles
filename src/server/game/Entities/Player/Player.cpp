@@ -4256,15 +4256,13 @@ void Player::EnablePvpRules(bool recalcItems /*= true*/)
         return;
     }
 
-    if (recalcItems)
-    {
-        for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
-            if (auto item = m_items[i])
-                if (auto pvpItem = sPvpItemStore.LookupEntry(item->GetEntry()))
-                    item->SetScaleIlvl(pvpItem->ItemLevelDelta);
-    }
-
     AddAura(SPELL_PVP_RULES_ENABLED, this);
+
+    // The item scale is only on while the rules aura is: losing that aura is what turns it off again (HandleAuraPvpTalents).
+    // Not below 110 (the rules do not count as on there), not for a ghost (the aura does not apply) and not with
+    // always-on PvP talents (DisablePvpRules never ends those).
+    if (recalcItems && getLevel() == 110 && HasAura(SPELL_PVP_RULES_ENABLED) && !sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME))
+        SetPvpItemScale(true);
 
     if (!HasSpell(195710))
         CastSpell(this, 208682, true); //Learn Gladiator's Medallion
@@ -4315,16 +4313,42 @@ void Player::DisablePvpRules(bool recalcItems /*= true*/, bool checkZone/* = tru
         if (!m_session->PlayerLogout()) // If we logout item delete, why need recalc stat?
         {
             if (recalcItems)
-            {
-                for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
-                    if (auto item = m_items[i])
-                        item->SetScaleIlvl(0);
-            }
+                SetPvpItemScale(false);
         }
 
     }
     else if (auto aura = GetAura(SPELL_PVP_RULES_ENABLED))
         aura->SetDuration(aura->GetSpellInfo()->GetMaxDuration());
+}
+
+// PvP items are worth more item levels while PvP rules are on (PVPItem.db2). An item's stats depend on its scale
+// (Item::GetItemLevel), so _ApplyItemBonuses sets the scale when it applies an item and clears it when it removes one:
+// what is removed is always what was added (#278), and an item put on or taken off later gets the right scale too.
+void Player::SetPvpItemScale(bool on)
+{
+    if (m_pvpItemScale == on)
+        return;
+
+    m_pvpItemScale = on;
+
+    uint64 health = GetHealth(); // removing stamina clamps health to the lower maximum: give it back afterwards
+    for (uint8 i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
+    {
+        Item* item = m_items[i];
+        if (!item || !item->GetModsApplied() || item->GetScaleIlvl() == GetPvpItemScale(item))
+            continue;
+
+        _ApplyItemBonuses(item, i, false);
+        _ApplyItemBonuses(item, i, true);
+    }
+
+    if (IsAlive())
+        SetHealth(std::min(health, GetMaxHealth()));
+}
+
+uint32 Player::GetPvpItemScale(Item const* item) const
+{
+    return m_pvpItemScale ? sDB2Manager.GetPvpItemLevelDelta(item->GetEntry()) : 0;
 }
 
 bool Player::HasPvpRulesEnabled()
@@ -10582,6 +10606,9 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
 
     item->SetModsApplied(apply);
 
+    if (apply)
+        item->SetScaleIlvl(GetPvpItemScale(item));
+
     uint32 itemLevel = item->GetItemLevel(GetEffectiveLevel());
     float combatRatingMultiplier = 1.0f;
     if (GtCombatRatingsMultByILvl const* ratingMult = sCombatRatingsMultByILvlGameTable.GetRow(itemLevel))
@@ -10846,6 +10873,9 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
 
     if (CanUseAttackType(attType))
         _ApplyWeaponDamage(slot, item, apply);
+
+    if (!apply)
+        item->SetScaleIlvl(0); // an item whose bonuses are off (bag, broken) has no PvP scale
 }
 
 void Player::_ApplyWeaponDamage(uint8 slot, Item* item, bool apply)

@@ -9390,6 +9390,8 @@ void AuraEffect::HandleAuraPvpTalents(AuraApplication const* auraApp, uint8 mode
         else if (!target->HasAuraType(SPELL_AURA_PVP_TALENTS))
         {
             plr->TogglePvpTalents(false);
+            if (!plr->GetSession()->PlayerLogout()) // the rules can also end by the aura running out after combat
+                plr->SetPvpItemScale(false);
         }
 
         plr->SendOperationsAfterDelay(OAD_RECALC_PVP_BP);

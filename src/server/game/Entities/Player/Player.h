@@ -2710,6 +2710,9 @@ class TC_GAME_API Player : public Unit, public GridObject<Player>
         void _ApplyAllItemMods();
         void RescaleAllItemsIfNeeded(bool keepHPPct = false);
         void _ApplyItemBonuses(Item* item, uint8 slot, bool apply);
+        void SetPvpItemScale(bool on);
+        uint32 GetPvpItemScale(Item const* item) const;
+        bool m_pvpItemScale = false;
         void _ApplyWeaponDamage(uint8 slot, Item* item, bool apply);
         bool EnchantmentFitsRequirements(uint32 enchantmentcondition, int8 slot);
         void ToggleMetaGemsActive(uint8 exceptslot, bool apply);
