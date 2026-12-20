@@ -1,8 +1,9 @@
 -- #331: Undead (race 5) can be created as Paladin (class 2). Owner request, 2026-12-20.
 -- Needs the worldserver build that loads the CharBaseInfo store (same branch, DB2Stores.cpp) and a restart.
--- Before applying, check that nothing exists yet for race 5 class 2 (all counts 0), because the undo deletes those rows:
+-- Before applying, check that nothing exists yet for race 5 class 2 (all counts 0, except stats: 11 rows, levels 100-110,
+-- already on the realm on 2026-12-20 and left untouched), because the undo deletes the rows this fix adds:
 --   SELECT 'pci', COUNT(*) FROM world.playercreateinfo WHERE race = 5 AND class = 2
---   UNION ALL SELECT 'stats', COUNT(*) FROM world.player_levelstats WHERE race = 5 AND class = 2
+--   UNION ALL SELECT 'stats 1-99', COUNT(*) FROM world.player_levelstats WHERE race = 5 AND class = 2 AND level <= 99
 --   UNION ALL SELECT 'action', COUNT(*) FROM world.playercreateinfo_action WHERE race = 5 AND class = 2
 --   UNION ALL SELECT 'item', COUNT(*) FROM world.playercreateinfo_item WHERE race = 5 AND class = 2
 --   UNION ALL SELECT 'spell', COUNT(*) FROM world.playercreateinfo_spell_custom WHERE race = 5 AND class = 2
@@ -26,6 +27,7 @@ SELECT 5, 2, map, zone, position_x, position_y, position_z, orientation FROM wor
 -- 3. Base stats per level. Without them the worldserver stops at start-up ("does not have stats data for base lvl").
 --    Blood Elf Paladin stats plus the Undead minus Blood Elf racial difference, taken from the Warrior of both races
 --    (both exist at every level). Same rule the stock table follows: class base + racial modifier.
+--    Only levels 1-99: the realm already has 5/2 rows for levels 100-110 (they are kept as they are).
 --    CAST: the columns are unsigned; unsigned arithmetic going below 0 fails in strict mode.
 INSERT INTO world.player_levelstats (race, class, level, str, agi, sta, inte, spi)
 SELECT 5, 2, p.level,
@@ -37,7 +39,7 @@ SELECT 5, 2, p.level,
 FROM world.player_levelstats p
 JOIN world.player_levelstats u ON u.race = 5  AND u.class = 1 AND u.level = p.level
 JOIN world.player_levelstats b ON b.race = 10 AND b.class = 1 AND b.level = p.level
-WHERE p.race = 10 AND p.class = 2;
+WHERE p.race = 10 AND p.class = 2 AND p.level <= 99;
 
 -- 4. Action bar: the Blood Elf Paladin's, with Arcane Torrent (any class version) replaced by Will of the Forsaken (7744).
 INSERT INTO world.playercreateinfo_action (race, class, button, action, type)
