@@ -26,6 +26,7 @@
 #include "Unit.h"
 #include "SpellScript.h"
 #include "SpellAuraEffects.h"
+#include <algorithm>
 
 // Spirit Link - 98020 : triggered by 98017
 // Spirit Link Totem
@@ -1666,6 +1667,53 @@ class spell_sha_elem_blast : public SpellScript
     }
 };
 
+// 210621 - Path of Flame: Lava Burst spreads the caster's Flame Shock to one enemy near the target.
+// Skips the Lava Burst target and enemies in crowd control that damage breaks. Takes the nearest enemy
+// without the caster's own Flame Shock, else the one whose own Flame Shock ends first. (#282)
+class spell_sha_path_of_flame : public SpellScript
+{
+    PrepareSpellScript(spell_sha_path_of_flame);
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Unit* caster = GetCaster();
+        Unit* primary = GetExplTargetUnit();
+        if (!caster)
+        {
+            targets.clear();
+            return;
+        }
+
+        targets.remove_if([primary](WorldObject* object)
+        {
+            Unit* unit = object->ToUnit();
+            return !unit || unit == primary || unit->HasNegativeAuraWithInterruptFlag(AURA_INTERRUPT_FLAG_TAKE_DAMAGE);
+        });
+        if (targets.empty())
+            return;
+
+        ObjectGuid casterGuid = caster->GetGUID();
+        WorldObject* center = primary ? static_cast<WorldObject*>(primary) : caster;
+        WorldObject* pick = *std::min_element(targets.begin(), targets.end(), [casterGuid, center](WorldObject* a, WorldObject* b)
+        {
+            Aura* shockA = a->ToUnit()->GetAura(188389, casterGuid);
+            Aura* shockB = b->ToUnit()->GetAura(188389, casterGuid);
+            if (!shockA != !shockB)
+                return !shockA;
+            if (shockA && shockA->GetDuration() != shockB->GetDuration())
+                return shockA->GetDuration() < shockB->GetDuration();
+            return center->GetExactDist2d(a) < center->GetExactDist2d(b);
+        });
+        targets.clear();
+        targets.push_back(pick);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_sha_path_of_flame::FilterTargets, EFFECT_1, TARGET_UNIT_DEST_AREA_ENEMY);
+    }
+};
+
 void AddSC_shaman_spell_scripts()
 {
     new spell_sha_spirit_link();
@@ -1704,4 +1752,5 @@ void AddSC_shaman_spell_scripts()
     RegisterAuraScript(spell_sha_hex);
     //RegisterAuraScript(spell_sha_lightning_rod);
     RegisterSpellScript(spell_sha_elem_blast);
+    RegisterSpellScript(spell_sha_path_of_flame);
 }
