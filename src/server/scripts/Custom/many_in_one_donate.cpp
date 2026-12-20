@@ -1940,9 +1940,14 @@ public:
         player->PlayerTalkClass->ClearMenus();
         player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, FormatString(player, STR_RATE_NOW, current), GOSSIP_SENDER_MAIN, 0);
         player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, FormatString(player, STR_RATE_SERVER, server), GOSSIP_SENDER_MAIN, 0);
-        for (uint32 rate = 1; rate <= uint32(server); ++rate)
-            if (float(rate) != current)
+        // One line per rate crashed the server at x100: a gossip menu holds at most GOSSIP_MAX_MENU_ITEMS (64) lines.
+        // Offer fixed steps below the server rate, then the server rate itself.
+        static uint32 const steps[] = { 1, 2, 3, 4, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500, 1000 };
+        for (uint32 rate : steps)
+            if (float(rate) < server && float(rate) != current)
                 player->ADD_GOSSIP_ITEM(GossipOptionNpc::Trainer, FormatString(player, STR_RATE_SET, float(rate)), GOSSIP_SENDER_MAIN, rate);
+        if (server != current)
+            player->ADD_GOSSIP_ITEM(GossipOptionNpc::Trainer, FormatString(player, STR_RATE_SET, server), GOSSIP_SENDER_MAIN, uint32(server));
         player->SEND_GOSSIP_MENU(RATES_TEXT_ID, creature->GetGUID());
         return true;
     }
