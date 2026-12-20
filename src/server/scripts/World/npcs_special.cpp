@@ -151,13 +151,16 @@ public:
         }
 
         // The spirits were summoned with their template model (11686 is invisible) and nothing gave them the
-        // monk's look, tint or stats aura (#239). Clone the monk onto them like the Transcendence spirit (#232),
-        // then add the tint and 138130, which RecalcStats needs for the spirit's attack power and damage.
+        // monk's look or tint (#239). Clone the monk onto them like the Transcendence spirit (#232), then add
+        // the tint: 138081 has the flame models, 138083 the earth models. Stats (138130) are left for a
+        // separate change, because nothing calls RecalcStats yet.
         void IsSummonedBy(Unit* summoner) override
         {
+            if (entryId != 69791 && entryId != 69792)
+                return;
+
             summoner->CastSpell(me, 119051, true);                          // clone caster + mirror image data
-            me->CastSpell(me, entryId == 69792 ? 138081 : 138083, true);    // Earth / Fire spirit tint
-            me->CastSpell(me, 138130, true);                                // Storm, Earth, and Fire: spirit stats
+            me->CastSpell(me, entryId == 69791 ? 138081 : 138083, true);    // Fire / Earth spirit tint
         }
 
         void RecalcDamage()
