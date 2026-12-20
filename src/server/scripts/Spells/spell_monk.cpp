@@ -58,22 +58,25 @@ class spell_monk_storm_earth_and_fire : public SpellScriptLoader
         {
             PrepareAuraScript(spell_monk_storm_earth_and_fire_AuraScript);
 
+            // When the buff ends or is cancelled, the spirits (summon slots 3 and 4) leave with it (#239).
+            // This was bound to aura 79, but effect 0 of 137639 is aura 108, so it never ran; and the
+            // ComonOnHome it called is empty.
             void RemoveEff(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
             {
-                if (Unit* caster = GetCaster())
-                {
-                    for (uint8 i = 3; i < 5; ++i)
-                        if (caster->m_SummonSlot[i])
-                            if (Creature* crt = caster->GetMap()->GetCreature(caster->m_SummonSlot[i]))
-                                if (!crt->IsDespawn())
-                                    if (CreatureAI* crtAI = crt->AI())
-                                        crtAI->ComonOnHome();
-                }
+                Unit* caster = GetCaster();
+                if (!caster)
+                    return;
+
+                for (uint8 i = 3; i < 5; ++i)
+                    if (caster->m_SummonSlot[i])
+                        if (Creature* crt = caster->GetMap()->GetCreature(caster->m_SummonSlot[i]))
+                            if (crt->GetEntry() == NPC_FIRE_SPIRIT || crt->GetEntry() == NPC_EARTH_SPIRIT)
+                                crt->DespawnOrUnsummon();
             }
 
             void Register() override
             {
-                OnEffectRemove += AuraEffectRemoveFn(spell_monk_storm_earth_and_fire_AuraScript::RemoveEff, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, AURA_EFFECT_HANDLE_REAL);
+                OnEffectRemove += AuraEffectRemoveFn(spell_monk_storm_earth_and_fire_AuraScript::RemoveEff, EFFECT_0, SPELL_AURA_ADD_PCT_MODIFIER, AURA_EFFECT_HANDLE_REAL);
             }
         };
 
@@ -1020,6 +1023,7 @@ class spell_monk_transcendence : public SpellScriptLoader
 
                 caster->CastSpell(spirit, 119051, true); // Transcendence: clone caster + mirror image data
                 spirit->CastSpell(spirit, 119053, true); // Transcendence: spirit visual
+                spirit->SetAnimKitId(14977);             // floating meditation pose (AnimKit of Zen Meditation's visual, #238)
                 spirit->StopMoving();
                 spirit->GetMotionMaster()->Clear();
                 spirit->SetControlled(true, UNIT_STATE_ROOT);

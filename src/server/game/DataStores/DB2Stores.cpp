@@ -1269,7 +1269,7 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, uint32 defaultLocale)
     //LOAD_DB2(sJournalTierStore);
     //LOAD_DB2(sJournalTierXInstanceStore);
     LOAD_DB2(sKeyChainStore);
-    //LOAD_DB2(sKeystoneAffixStore);
+    LOAD_DB2(sKeystoneAffixStore); // loaded so the hotfixes.keystone_affix row (Tyrannical text, #302) reaches the client
     //LOAD_DB2(sLanguagesStore);
     LOAD_DB2(sLanguageWordsStore);
     //LOAD_DB2(sLfgDungeonExpansionStore);

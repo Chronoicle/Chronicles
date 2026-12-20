@@ -199,7 +199,7 @@ public:
                         DoCast(SPELL_SAP_SOUL);
                         me->AddUnitState(UNIT_STATE_CASTING);
                         me->StopMoving();
-                        events.RescheduleEvent(EVENT_SAP_SOUL, 21000);
+                        events.RescheduleEvent(EVENT_SAP_SOUL, 15800);
                         break;
                     case EVENT_TELEPORT:
                         me->CastSpell(tpPos[tpRand[tpCount]].GetPositionX(), tpPos[tpRand[tpCount]].GetPositionY(), tpPos[tpRand[tpCount]].GetPositionZ(), SPELL_TELEPORT);
