@@ -364,8 +364,9 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
                     }
                 }
 
-                AuraEffect* aurEff = caster->GetAuraEffect(199257, EFFECT_0); // Fatal Echoes
-                if (!aurEff || !roll_chance_i(aurEff->GetAmount()))
+                // Fatal Echoes: only when the UA expires, not on dispel or death, as its tooltip says (#277)
+                AuraEffect* aurEff = caster->GetAuraEffect(199257, EFFECT_0);
+                if (!aurEff || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE || !roll_chance_i(aurEff->GetAmount()))
                     return;
 
                 caster->CastSpell(target, GetSpellInfo()->Id, true);
