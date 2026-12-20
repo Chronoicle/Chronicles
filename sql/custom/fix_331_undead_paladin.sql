@@ -7,7 +7,17 @@
 --   UNION ALL SELECT 'action', COUNT(*) FROM world.playercreateinfo_action WHERE race = 5 AND class = 2
 --   UNION ALL SELECT 'item', COUNT(*) FROM world.playercreateinfo_item WHERE race = 5 AND class = 2
 --   UNION ALL SELECT 'spell', COUNT(*) FROM world.playercreateinfo_spell_custom WHERE race = 5 AND class = 2
---   UNION ALL SELECT 'cbi', COUNT(*) FROM hotfixes.char_base_info WHERE ID = 600 OR (RaceID = 5 AND ClassID = 2);
+--   UNION ALL SELECT 'cbi', COUNT(*) FROM hotfixes.char_base_info WHERE ID = 600 OR (RaceID = 5 AND ClassID = 2)
+--   UNION ALL SELECT 'hotfix_data', COUNT(*) FROM hotfixes.hotfix_data WHERE TableHash = 812099832 AND RecordID = 600;
+-- Also check the donors: exactly 1 start row for 5/1, and 99 levels in the stats join of step 3:
+--   SELECT COUNT(*) FROM world.playercreateinfo WHERE race = 5 AND class = 1;
+--   SELECT COUNT(DISTINCT p.level) FROM world.player_levelstats p
+--     JOIN world.player_levelstats u ON u.race = 5 AND u.class = 1 AND u.level = p.level
+--     JOIN world.player_levelstats b ON b.race = 10 AND b.class = 1 AND b.level = p.level
+--     WHERE p.race = 10 AND p.class = 2 AND p.level <= 99;
+-- After applying: 110 levels with str > 0 for 5/2:
+--   SELECT COUNT(DISTINCT level), MIN(str) FROM world.player_levelstats WHERE race = 5 AND class = 2;
+-- Stop at the first error (mysql without -f): the statements are one transaction.
 -- Undo: undo_331_undead_paladin.sql.
 
 START TRANSACTION;
