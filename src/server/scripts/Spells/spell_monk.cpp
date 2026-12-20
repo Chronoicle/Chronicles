@@ -1020,6 +1020,7 @@ class spell_monk_transcendence : public SpellScriptLoader
 
                 caster->CastSpell(spirit, 119051, true); // Transcendence: clone caster + mirror image data
                 spirit->CastSpell(spirit, 119053, true); // Transcendence: spirit visual
+                spirit->SetAnimKitId(14977);             // floating meditation pose (AnimKit of Zen Meditation's visual, #238)
                 spirit->StopMoving();
                 spirit->GetMotionMaster()->Clear();
                 spirit->SetControlled(true, UNIT_STATE_ROOT);
