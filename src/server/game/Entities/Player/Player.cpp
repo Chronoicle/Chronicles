@@ -5903,6 +5903,15 @@ uint8 Player::GetMaxSpellCategoryCharges(uint32 category) const
     return categoryEntry ? GetMaxSpellCategoryCharges(categoryEntry) : 0;
 }
 
+// A new recharge duration keeps the progress of the charge that is recharging,
+// as the client does when haste or a charge recovery aura changes.
+static void SetChargeRegenTime(SpellChargeData& data, uint32 regenTime)
+{
+    if (data.charges < data.maxCharges && data.chargeRegenTime)
+        data.timer = uint32(uint64(data.timer) * regenTime / data.chargeRegenTime);
+    data.chargeRegenTime = regenTime;
+}
+
 void Player::TakeSpellCharge(SpellInfo const* spellInfo)
 {
     if (!spellInfo->Categories.ChargeCategory)
@@ -5944,7 +5953,7 @@ void Player::TakeSpellCharge(SpellInfo const* spellInfo)
         if (!data.charges)
             return;
 
-        data.chargeRegenTime = GetSpellCategoryChargesTimer(categoryEntry, spellInfo, true);
+        SetChargeRegenTime(data, GetSpellCategoryChargesTimer(categoryEntry, spellInfo, true));
         data.maxCharges = GetMaxSpellCategoryCharges(categoryEntry);
 
         _delay = data.chargeRegenTime;
@@ -5973,13 +5982,13 @@ void Player::UpdateSpellCharges(uint32 diff)
         if (data.charges == data.maxCharges)
             continue;
 
-        uint32 chargeRegenTime = data.chargeRegenTime;
         data.timer += diff * data.speed;
 
-        while (data.timer >= chargeRegenTime && data.charges < data.maxCharges)
+        while (data.timer >= data.chargeRegenTime && data.charges < data.maxCharges)
         {
-            data.chargeRegenTime = GetSpellCategoryChargesTimer(data.categoryEntry, data.spellInfo);
+            // the finished charge took the old duration; the next one recharges at the current rate
             data.timer -= data.chargeRegenTime;
+            data.chargeRegenTime = GetSpellCategoryChargesTimer(data.categoryEntry, data.spellInfo);
             ++data.charges;
             if (data.charges == data.maxCharges)
                 data.timer = 0;
@@ -6018,7 +6027,6 @@ void Player::RecalculateSpellCategoryRegenTime(uint32 category)
         return;
 
     SpellChargeData& data = itr->second;
-    // data.chargeRegenTime = GetSpellCategoryChargesTimer(data.categoryEntry);
     uint8 maxCharges = GetMaxSpellCategoryCharges(data.categoryEntry);
     if (!maxCharges)
     {
@@ -6026,11 +6034,16 @@ void Player::RecalculateSpellCategoryRegenTime(uint32 category)
         return;
     }
 
-    // if (data.timer > data.chargeRegenTime)
-        // data.timer = data.chargeRegenTime;
+    SetChargeRegenTime(data, GetSpellCategoryChargesTimer(data.categoryEntry, data.spellInfo));
 
-    if (!data.timer)
-        data.charges = maxCharges;
+    if (data.charges >= data.maxCharges || !IsInWorld())
+        return;
+
+    WorldPackets::Spells::SetSpellCharges setcharges;
+    setcharges.Category = category;
+    setcharges.NextRecoveryTime = data.timer < data.chargeRegenTime ? data.chargeRegenTime - data.timer : 0;
+    setcharges.ConsumedCharges = data.maxCharges - data.charges;
+    SendDirectMessage(setcharges.Write());
 }
 
 void Player::RestoreSpellCategoryCharges(uint32 categoryId)
@@ -30154,7 +30167,7 @@ void Player::SendSpellChargeData()
     for (SpellChargeDataMap::const_iterator itr = m_spellChargeData.begin(); itr != m_spellChargeData.end(); ++itr)
     {
         SpellChargeData const& chargeData = itr->second;
-        int32 diff = int32(chargeData.categoryEntry->ChargeRecoveryTime) - int32(chargeData.timer);
+        int32 diff = int32(chargeData.chargeRegenTime) - int32(chargeData.timer);
         if (diff < 0)
             diff = 0;
 
