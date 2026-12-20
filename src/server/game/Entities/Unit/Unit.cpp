@@ -7388,6 +7388,11 @@ bool Unit::HandleDummyAuraProc(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect
                 }
                 case 251949: // Hammer-Forged
                 {
+                    // This case returns before the generic proc cooldown below, so apply the 0.5 s
+                    // ProcCategoryRecovery here, keyed on the passive aura itself (#276)
+                    if (G3D::fuzzyGt(cooldown, 0.0) && HasSpellCooldown(dummySpell->Id))
+                        return false;
+
                     if (Player* plr = ToPlayer())
                     {
                         if (Aura* aura = GetAura(251952))
@@ -7395,6 +7400,9 @@ bool Unit::HandleDummyAuraProc(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect
 
                         plr->ModifySpellCooldown(251952, -triggerAmount);
                     }
+
+                    if (G3D::fuzzyGt(cooldown, 0.0))
+                        AddSpellCooldown(dummySpell->Id, 0, getPreciseTime() + cooldown);
                     return true;
                 }
                 case 252207: // Refractive Shell
