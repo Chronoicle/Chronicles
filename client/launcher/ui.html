@@ -7,17 +7,19 @@
 <!-- media="print" + onload: the font never holds up the page script (a blocked or slow fonts server) -->
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-  /* Legion theme: the website's (chronicles-wow.com assets/css/legion.css), fel green on void black. The art/ files are
-     the website's img/legion/ ones, embedded by gui_windows.go. Cinzel + Inter from Google Fonts like the website;
-     without internet the serif / Segoe UI fallbacks show. */
+  /* Legion theme: fel green on void black, the website's palette (chronicles-wow.com assets/css/legion.css). The art/
+     files are the website's img/legion/ ones, embedded by gui_windows.go. Cinzel + Inter from Google Fonts; without
+     internet the serif / Segoe UI fallbacks show.
+     Layout: top bar (brand, tabs, realm), stage (headline and news on the left, the Legion emblem on the right),
+     dock (progress ring, bar, download facts, speed graph, the one big button). */
   :root {
-    --fel: #72cf42; --fel-bright: #b6d149; --fel-core: #f8f4aa;
-    --text: #d8dcd2; --text-2: #9aa394; --muted: #737b6e; --err: #e5675f; --on-fel: #0b0f0b;
+    --fel: #72cf42; --fel-bright: #b6d149; --fel-core: #f8f4aa; --fel-deep: #25411e;
+    --text: #d8dcd2; --text-2: #9aa394; --muted: #737b6e; --err: #e5675f; --ok: #b6d149; --on-fel: #0b0f0b;
     --glass: rgba(8,12,10,.82); --fel-line: rgba(114,207,66,.25);
     --fel-title: linear-gradient(180deg, #f8f4aa 0%, #b6d149 32%, #72cf42 70%, #25411e 100%);
     --fel-button: linear-gradient(180deg, #b6d149 0%, #72cf42 50%, #4d7f2c 100%);
-    --fel-button-hover: linear-gradient(180deg, #f8f4aa 0%, #b6d149 45%, #72cf42 100%);
     --iron-button: linear-gradient(180deg, #34363e 0%, #272834 55%, #1e1e24 100%);
+    --cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
     --corners:
       linear-gradient(#72cf42,#72cf42) left top / 18px 2px no-repeat, linear-gradient(#72cf42,#72cf42) left top / 2px 18px no-repeat,
       linear-gradient(#72cf42,#72cf42) right top / 18px 2px no-repeat, linear-gradient(#72cf42,#72cf42) right top / 2px 18px no-repeat,
@@ -32,126 +34,199 @@
   html { background: #050603; }
   body { display: flex; flex-direction: column; border: 1px solid rgba(114,207,66,.35); position: relative;
     background: url(art/fel-vignette.webp) center / 100% 100% no-repeat,
-      radial-gradient(ellipse at 50% 35%, rgba(5,6,3,.45) 0%, rgba(5,6,3,.72) 55%, rgba(5,6,3,.94) 100%),
+      linear-gradient(90deg, rgba(5,6,3,.93) 0%, rgba(5,6,3,.78) 45%, rgba(5,6,3,.42) 100%),
       url(art/bg-antorus.jpg) center / cover no-repeat, #050603; }
   button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
   button:disabled { cursor: default; }
   a { color: var(--fel-bright); cursor: pointer; text-decoration: none; }
   a:hover { color: var(--fel-core); text-decoration: underline; }
   ::selection { background: rgba(114,207,66,.35); color: #fff; }
-
-  .seal { border-radius: 50%; border: 1px solid var(--fel); overflow: hidden; flex: none;
-    box-shadow: 0 0 0 2px rgba(114,207,66,.18), 0 0 14px rgba(114,207,66,.35); }
-  .seal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: #0b0f0b; }
+  ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #b6d149, #4d7f2c); }
   .glow { font-family: var(--display); font-weight: 700; text-transform: uppercase; white-space: nowrap;
     background: var(--fel-title); -webkit-background-clip: text; background-clip: text; color: transparent;
     filter: drop-shadow(0 0 10px rgba(114,207,66,.35)) drop-shadow(0 2px 3px rgba(0,0,0,.9)); }
+  .kicker { color: var(--fel-bright); font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; }
+  .panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--corners);
+    filter: drop-shadow(0 0 3px rgba(114,207,66,.7)); }
 
-  /* title bar (the website's header) */
-  .titlebar { height: 52px; flex: none; display: flex; align-items: center; position: relative; z-index: 2;
-    background: linear-gradient(180deg, rgba(11,15,11,.97), rgba(5,6,3,.97)); border-bottom: 1px solid rgba(114,207,66,.35);
+  /* top bar: also the window's title bar (drag) */
+  .topbar { height: 58px; flex: none; display: flex; align-items: center; position: relative; z-index: 2; padding-left: 16px;
+    background: linear-gradient(180deg, rgba(11,15,11,.97), rgba(5,6,3,.94)); border-bottom: 1px solid rgba(114,207,66,.35);
     box-shadow: 0 0 18px rgba(114,207,66,.12), 0 8px 24px rgba(0,0,0,.7); }
-  .titlebar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  .topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
     background: linear-gradient(90deg, transparent, #4d7f2c 15%, #b6d149 50%, #4d7f2c 85%, transparent);
     box-shadow: 0 0 10px 1px rgba(114,207,66,.5); }
-  .brand { display: flex; align-items: center; gap: 12px; padding-left: 14px; flex: 1; height: 100%; }
-  .brand .seal { width: 34px; height: 34px; }
-  .brand .glow { font-size: 20px; letter-spacing: 5px; }
-  .icon-btn { width: 34px; height: 34px; margin-right: 4px; color: var(--text-2); font-size: 17px; border-radius: 3px; }
+  .seal { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--fel); overflow: hidden; flex: none;
+    box-shadow: 0 0 0 2px rgba(114,207,66,.18), 0 0 14px rgba(114,207,66,.35); }
+  .seal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .brand { margin-left: 12px; line-height: 1; }
+  .brand .glow { font-size: 19px; letter-spacing: 5px; display: block; }
+  .brand small { display: block; margin-top: 5px; color: var(--fel-bright); font: 600 9px var(--sans); letter-spacing: .34em;
+    text-transform: uppercase; opacity: .85; }
+  .tabs { display: flex; height: 100%; margin-left: 44px; }
+  .tab { height: 100%; padding: 0 20px; position: relative; color: var(--text-2);
+    font: 700 12px var(--display); letter-spacing: .2em; text-transform: uppercase; transition: color .15s; }
+  .tab:hover { color: var(--fel-bright); }
+  .tab.on { color: #eef2e6; text-shadow: 0 0 12px rgba(114,207,66,.55); }
+  .tab.on::after { content: ""; position: absolute; left: 20px; right: 20px; bottom: 9px; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--fel-bright), transparent); box-shadow: 0 0 8px rgba(114,207,66,.9); }
+  .spacer { flex: 1; height: 100%; }
+  .pill { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; margin-right: 8px; color: var(--text-2);
+    font-size: 12px; white-space: nowrap; border: 1px solid rgba(114,207,66,.2); background: rgba(5,8,6,.6);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  .pill[hidden] { display: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--fel); box-shadow: 0 0 10px rgba(114,207,66,.8), 0 0 0 1px rgba(0,0,0,.6); }
+  .dot.off { background: var(--err); box-shadow: 0 0 8px rgba(229,103,95,.6); }
+  .icon-btn { width: 34px; height: 34px; color: var(--text-2); font-size: 17px; border-radius: 3px; }
   .icon-btn:hover { color: var(--fel-bright); background: rgba(114,207,66,.1); text-shadow: 0 0 8px rgba(114,207,66,.6); }
   .win-btn { width: 46px; height: 100%; color: var(--text-2); font-size: 14px; }
   .win-btn:hover { background: rgba(114,207,66,.1); color: var(--fel-bright); }
   .win-btn.close:hover { background: rgba(229,103,95,.16); color: var(--err); }
 
-  .body { flex: 1; display: flex; min-height: 0; position: relative; overflow: hidden; }
-
-  /* sidebar: a glass panel with the Legion logo */
-  .sidebar { width: 268px; flex: none; padding: 40px 22px 20px; display: flex; flex-direction: column; align-items: center;
-    background: linear-gradient(180deg, rgba(114,207,66,.05), transparent 35%), var(--glass);
-    border-right: 1px solid var(--fel-line); box-shadow: inset -1px 0 0 rgba(182,209,73,.06), 8px 0 24px rgba(0,0,0,.45); }
-  .legion-logo { width: 220px; height: auto; animation: legion-glow 6s ease-in-out infinite; }
-  @keyframes legion-glow {
-    0%, 100% { filter: drop-shadow(0 0 10px rgba(114,207,66,.3)) drop-shadow(0 4px 10px rgba(0,0,0,.85)); }
-    50%      { filter: drop-shadow(0 0 22px rgba(114,207,66,.6)) drop-shadow(0 4px 10px rgba(0,0,0,.85)); }
-  }
-  .divider { width: 200px; height: auto; margin-top: 14px; opacity: .9; }
-  .realm { margin-top: 22px; display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12px;
-    padding: 7px 14px; border: 1px solid rgba(114,207,66,.18); background: rgba(5,8,6,.6); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
-  .dot.on { background: var(--fel); box-shadow: 0 0 10px rgba(114,207,66,.8), 0 0 0 1px rgba(0,0,0,.6); }
-  .dot.off { background: var(--err); box-shadow: 0 0 8px rgba(229,103,95,.6); }
-  .side-foot { margin-top: auto; color: var(--muted); font-size: 11px; text-align: center; line-height: 1.6; letter-spacing: .5px; }
-
-  /* main area: the art shows through */
-  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 20px 24px 18px; }
-  .panel::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--corners);
-    filter: drop-shadow(0 0 3px rgba(114,207,66,.7)); }
-  .hero { height: 286px; flex: none; position: relative; cursor: pointer; border: 1px solid var(--fel-line);
-    background: linear-gradient(90deg, rgba(5,8,6,.94) 0%, rgba(5,8,6,.78) 42%, rgba(5,8,6,.2) 100%),
-      linear-gradient(0deg, rgba(5,8,6,.85), transparent 55%), url(art/slide-broken-shore.jpg) 60% 30% / cover no-repeat;
-    box-shadow: 0 16px 36px rgba(0,0,0,.6), inset 0 0 50px rgba(114,207,66,.05), inset 0 1px 0 rgba(182,209,73,.08);
-    padding: 30px 36px; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
-    transition: border-color .15s, box-shadow .15s; }
-  .hero:hover { border-color: rgba(114,207,66,.6); box-shadow: 0 16px 36px rgba(0,0,0,.6), 0 0 24px rgba(114,207,66,.2); }
-  .kicker { color: var(--fel-bright); font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; }
-  .hero h1 { font: 700 25px/1.25 var(--display); color: #eef2e6; margin: 8px 0 10px; max-width: 720px;
-    text-shadow: 0 0 14px rgba(114,207,66,.25), 0 2px 4px rgba(0,0,0,.9); }
-  .hero p { color: var(--text); opacity: .85; font-size: 14px; max-width: 640px; line-height: 1.5;
+  /* stage */
+  .stage { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .view { position: absolute; left: 50px; top: 0; bottom: 0; width: 740px; display: flex; flex-direction: column; z-index: 1; }
+  .view[hidden] { display: none; }
+  #home { padding-top: 40px; }
+  #home h1 { font: 700 38px/1.14 var(--display); color: #eef2e6; margin: 12px 0 0; max-width: 620px;
+    text-shadow: 0 0 18px rgba(114,207,66,.28), 0 2px 4px rgba(0,0,0,.9);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-
-  .cards { display: flex; gap: 14px; margin-top: 18px; height: 148px; flex: none; }
-  .card { flex: 1; min-width: 0; cursor: pointer; padding: 14px; position: relative;
-    display: flex; flex-direction: column; justify-content: flex-end;
-    background: linear-gradient(180deg, rgba(20,26,22,.88), rgba(5,8,6,.92)); border: 1px solid rgba(114,207,66,.18);
+  .rule { width: 300px; height: auto; margin: 10px 0 6px -34px; opacity: .9; display: block; }
+  #home p { color: var(--text); opacity: .88; font-size: 14px; max-width: 470px; line-height: 1.55; height: 44px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 3px #000; }
+  .cta { display: flex; gap: 12px; margin-top: 20px; }
+  .cta .btn { height: 40px; padding: 0 22px; }
+  .cta .btn[hidden] { display: none; }
+  .section { display: flex; align-items: baseline; margin-top: auto; padding-bottom: 12px; }
+  .section a { margin-left: auto; font-size: 12px; }
+  .cards { display: flex; gap: 14px; height: 178px; flex: none; margin-bottom: 22px; }
+  .card { flex: 1; min-width: 0; max-width: 238px; position: relative; text-align: left; display: flex; flex-direction: column;
+    overflow: hidden; background: linear-gradient(180deg, rgba(20,26,22,.92), rgba(5,8,6,.95)); border: 1px solid rgba(114,207,66,.2);
     box-shadow: 0 10px 24px rgba(0,0,0,.5); transition: border-color .15s, box-shadow .15s, transform .15s; }
-  .card:hover { border-color: rgba(114,207,66,.6); box-shadow: 0 10px 24px rgba(0,0,0,.5), 0 0 18px rgba(114,207,66,.22);
+  .card:hover { border-color: rgba(114,207,66,.65); box-shadow: 0 10px 24px rgba(0,0,0,.5), 0 0 18px rgba(114,207,66,.25);
     transform: translateY(-2px); }
-  .card .ico { position: absolute; top: 12px; left: 14px; width: 34px; height: 34px; background: center / cover;
-    border: 1px solid rgba(114,207,66,.45); box-shadow: 0 0 8px rgba(114,207,66,.25); }
-  .card:nth-child(1) .ico { background-image: url(art/icon-fel.png); }
-  .card:nth-child(2) .ico { background-image: url(art/icon-argus.png); }
-  .card:nth-child(3) .ico { background-image: url(art/icon-illidan.png); }
-  .card:nth-child(4) .ico { background-image: url(art/icon-kiljaeden.png); }
-  .card .date { color: var(--fel-bright); font-size: 10px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; }
-  .card .t { font-weight: 600; margin-top: 4px; line-height: 1.35;
+  .card .pic { height: 92px; flex: none; position: relative; background-size: cover; border-bottom: 1px solid var(--fel-line); }
+  .card .pic::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(37,65,30,.25), rgba(5,8,6,.75)); }
+  .card:nth-child(1) .pic { background-image: url(art/slide-broken-shore.jpg); background-size: auto 210%; background-position: 12% 45%; }
+  .card:nth-child(2) .pic { background-image: url(art/bg-antorus.jpg); background-position: 50% 30%; }
+  .card:nth-child(3) .pic { background-image: url(art/slide-broken-shore.jpg); background-size: auto 210%; background-position: 97% 45%; }
+  .ico { width: 30px; height: 30px; background: center / cover; flex: none;
+    border: 1px solid rgba(114,207,66,.5); box-shadow: 0 0 8px rgba(114,207,66,.3); }
+  .card .ico { position: absolute; top: 10px; left: 10px; z-index: 1; }
+  .i0 { background-image: url(art/icon-fel.png); } .i1 { background-image: url(art/icon-argus.png); }
+  .i2 { background-image: url(art/icon-illidan.png); } .i3 { background-image: url(art/icon-kiljaeden.png); }
+  .card .meta { padding: 10px 14px 0; }
+  .date { color: var(--fel-bright); font-size: 10px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; }
+  .card .t { font-weight: 600; margin-top: 4px; line-height: 1.35; color: #eef2e6;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .empty { color: var(--muted); align-self: center; }
 
-  /* play bar */
-  .playbar { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .status { height: 18px; color: var(--text); font-size: 12px; white-space: nowrap; text-shadow: 0 1px 3px #000; }
-  .status.err { color: var(--err); white-space: normal; height: auto; max-width: 640px; text-align: center; }
-  .status.ok { color: var(--fel-bright); text-shadow: 0 0 10px rgba(114,207,66,.5), 0 1px 3px #000; }
-  .bar-row { display: flex; align-items: center; gap: 10px; height: 14px; }
-  .bar-row.hidden { visibility: hidden; }
-  .bar { width: 380px; height: 8px; background: rgba(5,8,6,.8); border: 1px solid rgba(114,207,66,.3); }
-  .fill { height: 100%; width: 0; background: var(--fel-button); box-shadow: 0 0 10px rgba(114,207,66,.7);
-    transition: width .15s linear; }
-  .pct { width: 38px; color: var(--fel-bright); font-weight: 600; font-size: 12px; }
-  .bar-row::before { content: ""; width: 38px; } /* keeps the bar centered under the text */
-  .buttons { display: flex; gap: 10px; margin-top: 4px; }
-  /* the website's .btn-game: cut corners (so no outer glow: inner glow + brightness instead), bold uppercase */
-  .btn { height: 48px; font: 800 12px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--text);
-    background: var(--iron-button); clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  /* news tab: every post */
+  #newsView { padding: 30px 0 18px; width: 760px; }
+  #newsView h2 { font: 700 22px var(--display); letter-spacing: 3px; }
+  .list { margin-top: 16px; overflow-y: auto; flex: 1; padding-right: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; text-align: left; flex: none;
+    background: rgba(8,12,10,.78); border: 1px solid rgba(114,207,66,.16); transition: border-color .15s, background .15s; }
+  .item:hover { border-color: rgba(114,207,66,.6); background: rgba(20,26,22,.9); }
+  .item .t { font-weight: 600; color: #eef2e6; margin-top: 3px; }
+
+  /* the Legion emblem */
+  .emblem { position: absolute; right: 26px; top: 50%; width: 430px; height: 430px; margin-top: -226px; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .emblem::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle, rgba(114,207,66,.26) 0%, rgba(114,207,66,.1) 38%, transparent 68%); }
+  .orbit { position: absolute; border-radius: 50%; }
+  .orbit.a { inset: 18px; border: 1px solid rgba(182,209,73,.5);
+    box-shadow: 0 0 22px rgba(114,207,66,.45), inset 0 0 34px rgba(114,207,66,.22); }
+  .orbit.b { inset: 2px; border: 2px dashed rgba(114,207,66,.4); animation: spin 90s linear infinite; }
+  .orbit.c { inset: 40px; border: 1px dotted rgba(248,244,170,.35); animation: spin 60s linear infinite reverse; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .emblem .logo { width: 392px; height: auto; position: relative; animation: legion-glow 6s ease-in-out infinite; }
+  @keyframes legion-glow {
+    0%, 100% { filter: drop-shadow(0 0 12px rgba(114,207,66,.35)) drop-shadow(0 4px 10px rgba(0,0,0,.85)); }
+    50%      { filter: drop-shadow(0 0 26px rgba(114,207,66,.7)) drop-shadow(0 4px 10px rgba(0,0,0,.85)); }
+  }
+  .emblem .tagline { position: relative; margin-top: 10px; width: 250px; color: var(--text-2); font-size: 9px; font-weight: 600;
+    letter-spacing: .28em; line-height: 1.8; text-transform: uppercase; text-align: center; text-shadow: 0 1px 3px #000; }
+  .ember { position: absolute; bottom: 60px; width: 3px; height: 3px; border-radius: 50%; background: var(--fel-core);
+    box-shadow: 0 0 8px 2px rgba(114,207,66,.8); opacity: 0; animation: rise 7s linear infinite; }
+  @keyframes rise { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 100% { transform: translateY(-300px) translateX(18px); opacity: 0; } }
+
+  /* buttons: cut corners (so no outer glow: inner glow + brightness instead), bold uppercase */
+  .btn { height: 48px; font: 800 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text);
+    background: var(--iron-button); clip-path: var(--cut); white-space: nowrap;
     box-shadow: inset 0 0 0 1px rgba(114,207,66,.45), inset 0 -8px 14px rgba(0,0,0,.4);
     transition: box-shadow .15s, color .15s, filter .15s, transform .15s; }
   .btn:hover:not(:disabled) { color: var(--fel-bright);
     box-shadow: inset 0 0 0 1px rgba(114,207,66,.85), inset 0 0 16px rgba(114,207,66,.22); }
-  .btn.primary, .btn.play { background: var(--fel-button); color: var(--on-fel); text-shadow: 0 1px 0 rgba(248,244,170,.4);
+  .btn.primary { background: var(--fel-button); color: var(--on-fel); text-shadow: 0 1px 0 rgba(248,244,170,.4);
     box-shadow: inset 0 0 0 1px rgba(248,244,170,.35), inset 0 -8px 14px rgba(0,0,0,.25); }
-  .btn.primary:hover:not(:disabled), .btn.play:hover:not(:disabled) { color: var(--on-fel); filter: brightness(1.12);
+  .btn.primary:hover:not(:disabled) { color: var(--on-fel); filter: brightness(1.12);
     box-shadow: inset 0 0 0 1px rgba(248,244,170,.6), inset 0 0 18px rgba(248,244,170,.35); }
-  .btn.play:hover:not(:disabled) { transform: translateY(-2px); }
-  .btn.play:active:not(:disabled) { filter: brightness(.9); transform: none; }
-  .play-glow { filter: drop-shadow(0 0 14px rgba(114,207,66,.45)); } /* the glow the clip-path cuts off */
-  .play-glow:has(.play:disabled) { filter: none; }
-  .btn.play { width: 210px; height: 54px; font-size: 17px; letter-spacing: .14em; }
-  .btn.play:disabled { background: var(--iron-button); color: var(--muted); text-shadow: none;
+
+  /* dock */
+  .dock { height: 120px; flex: none; display: flex; align-items: center; gap: 22px; padding: 0 24px; position: relative; z-index: 2;
+    background: linear-gradient(180deg, rgba(8,12,10,.9), rgba(5,6,3,.97)); border-top: 1px solid rgba(114,207,66,.35);
+    box-shadow: 0 -8px 24px rgba(0,0,0,.6); }
+  .dock::before { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, #4d7f2c 15%, #b6d149 50%, #4d7f2c 85%, transparent);
+    box-shadow: 0 0 10px 1px rgba(114,207,66,.45); }
+  .ring { --p: 0; width: 74px; height: 74px; flex: none; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(closest-side, #070a07 79%, transparent 80% 100%),
+      conic-gradient(var(--fel-bright) calc(var(--p) * 1%), rgba(114,207,66,.14) 0);
+    filter: drop-shadow(0 0 8px rgba(114,207,66,.45)); font: 700 19px var(--display); color: #eef2e6; }
+  .ring small { font: 600 10px var(--sans); color: var(--text-2); margin-left: 1px; }
+  .ring.spin { background: radial-gradient(closest-side, #070a07 79%, transparent 80% 100%),
+      conic-gradient(var(--fel-bright) 0 22%, rgba(114,207,66,.14) 0); animation: spin 1.2s linear infinite; }
+  .ring.spin span { display: none; }
+  .ring.err { color: var(--err); filter: drop-shadow(0 0 8px rgba(229,103,95,.5));
+    background: radial-gradient(closest-side, #070a07 79%, transparent 80% 100%), conic-gradient(var(--err) 100%, transparent 0); }
+  .info { flex: 1; min-width: 0; }
+  .line { display: flex; align-items: center; gap: 10px; height: 22px; }
+  #title { font: 700 14px var(--display); letter-spacing: .14em; text-transform: uppercase; color: #eef2e6;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 3px #000; }
+  .tag { flex: none; padding: 2px 8px; font: 700 9px var(--sans); letter-spacing: .16em; text-transform: uppercase;
+    color: var(--fel-bright); border: 1px solid rgba(114,207,66,.45); background: rgba(114,207,66,.1); }
+  .tag.err { color: var(--err); border-color: rgba(229,103,95,.5); background: rgba(229,103,95,.1); }
+  .tag[hidden] { display: none; }
+  #eta { margin-left: auto; flex: none; color: var(--text-2); font-size: 12px; }
+  #eta b { color: #eef2e6; }
+  .bar { height: 8px; margin: 9px 0 10px; background: rgba(5,8,6,.8); border: 1px solid rgba(114,207,66,.3); }
+  .bar[hidden], .chips[hidden], #detail[hidden] { display: none; }
+  .fill { height: 100%; width: 0; background: linear-gradient(90deg, #4d7f2c, #72cf42 60%, #f8f4aa);
+    box-shadow: 0 0 10px rgba(114,207,66,.7); transition: width .15s linear; }
+  .paused .fill { filter: grayscale(.8) brightness(.7); box-shadow: none; }
+  .chips { display: flex; gap: 8px; height: 26px; overflow: hidden; }
+  .chip { height: 26px; padding: 0 10px; display: flex; align-items: center; gap: 6px; flex: none; color: var(--text-2);
+    font-size: 12px; white-space: nowrap; border: 1px solid rgba(114,207,66,.18); background: rgba(5,8,6,.6); }
+  .chip b { color: #eef2e6; font-weight: 600; }
+  #detail { margin-top: 8px; color: var(--text); font-size: 12px; line-height: 1.5; user-select: text;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  #detail.err { color: var(--err); -webkit-line-clamp: 3; }
+  #detail.ok { color: var(--fel-bright); }
+  .graph { width: 150px; flex: none; }
+  .graph[hidden] { display: none; }
+  .graph div { display: flex; justify-content: space-between; color: var(--muted); font-size: 10px; letter-spacing: .08em; }
+  .graph svg { display: block; width: 150px; height: 46px; margin-top: 4px; }
+  .actions { width: 216px; flex: none; }
+  #main { width: 100%; height: 58px; font-size: 18px; letter-spacing: .2em; }
+  #main:hover:not(:disabled) { transform: translateY(-2px); }
+  #main:active:not(:disabled) { filter: brightness(.9); transform: none; }
+  #main:disabled { background: var(--iron-button); color: var(--muted); text-shadow: none; font-size: 14px;
     box-shadow: inset 0 0 0 1px rgba(114,207,66,.25), inset 0 -8px 14px rgba(0,0,0,.4); }
-  .btn.gear { width: 54px; height: 54px; font-size: 20px; }
-  .btn.gear[hidden] { display: none; }
-  .bar-row.paused .fill { filter: grayscale(.8) brightness(.7); box-shadow: none; }
-  .tagline { margin-top: 16px; color: var(--text-2); font-size: 10px; font-weight: 600; letter-spacing: .28em; line-height: 1.8;
-    text-transform: uppercase; text-align: center; text-shadow: 0 1px 3px #000; }
+  .main-glow { display: block; filter: drop-shadow(0 0 14px rgba(114,207,66,.45)); } /* the glow the clip-path cuts off */
+  .main-glow:has(:disabled) { filter: none; }
+  .minor { display: flex; gap: 8px; margin-top: 8px; position: relative; }
+  .minor .btn { flex: 1; height: 28px; font-size: 10px; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+  .menu { position: absolute; left: 0; bottom: 36px; width: 104px; padding: 4px; z-index: 5; display: none; flex-direction: column;
+    background: rgba(5,8,6,.98); border: 1px solid rgba(114,207,66,.4); box-shadow: 0 10px 24px rgba(0,0,0,.7); }
+  .menu.open { display: flex; }
+  .menu button { height: 26px; padding: 0 10px; text-align: left; font-size: 12px; color: var(--text-2); }
+  .menu button:hover, .menu button.on { color: var(--fel-bright); background: rgba(114,207,66,.12); }
 
   /* news drawer */
   .drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 460px; z-index: 3;
@@ -166,9 +241,6 @@
   .drawer h3 { font: 700 13px var(--display); letter-spacing: .5px; color: var(--fel-bright); margin: 16px 0 4px; }
   .drawer h3:first-child { margin-top: 0; }
   .drawer .content p { color: var(--text); }
-  ::-webkit-scrollbar { width: 8px; }
-  ::-webkit-scrollbar-track { background: #0b0f0b; }
-  ::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #b6d149, #4d7f2c); }
 
   /* dialogs (settings, install): the website's modal */
   .overlay { position: absolute; inset: 0; z-index: 4; background: rgba(0,0,0,.6); backdrop-filter: blur(2px);
@@ -205,40 +277,48 @@
 </style>
 </head>
 <body>
-  <div class="titlebar" id="titlebar">
-    <div class="brand"><div class="seal"><img src="art/logo.jpg" alt=""></div><span class="glow">Chronicles</span></div>
+  <div class="topbar" id="titlebar">
+    <div class="seal"><img src="art/logo.jpg" alt=""></div>
+    <div class="brand"><span class="glow">Chronicles</span><small>Legion 7.3.5</small></div>
+    <nav class="tabs">
+      <button class="tab on" id="tabHome" onclick="showView('home')">Home</button>
+      <button class="tab" id="tabNews" onclick="showView('newsView')">News</button>
+      <button class="tab" onclick="openSettings()">Settings</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="pill"><span class="dot" id="dot"></span><span id="realm">Checking realm...</span></div>
+    <div class="pill" id="playersPill" hidden><span id="players"></span></div>
     <button class="icon-btn" title="Refresh" onclick="refresh()">⟳</button>
     <button class="win-btn" title="Minimize" onclick="minimize()">–</button>
     <button class="win-btn close" title="Close" onclick="quit()">✕</button>
   </div>
 
-  <div class="body">
-    <aside class="sidebar">
-      <img class="legion-logo" src="art/legion-logo.webp" alt="World of Warcraft: Legion">
-      <img class="divider" src="art/fel-divider-line.webp" alt="">
+  <div class="stage">
+    <div class="emblem">
+      <i class="orbit b"></i><i class="orbit a"></i><i class="orbit c"></i>
+      <i class="ember" style="left: 30%"></i><i class="ember" style="left: 52%; animation-delay: 2.3s"></i>
+      <i class="ember" style="left: 68%; animation-delay: 4.1s"></i><i class="ember" style="left: 42%; animation-delay: 5.6s"></i>
+      <img class="logo" src="art/legion-logo.webp" alt="World of Warcraft: Legion">
       <div class="tagline">The Burning Legion has returned. Stand with the Broken Isles.</div>
-      <div class="realm"><span class="dot" id="dot"></span><span id="realm">Checking realm...</span></div>
-      <div class="side-foot">Legion 7.3.5 · build 26972</div>
-    </aside>
+    </div>
 
-    <main class="main">
-      <div class="hero panel" id="hero" onclick="openNews(0)">
-        <div class="kicker" id="heroKicker">Latest update</div>
-        <h1 id="heroTitle">Welcome to Chronicles</h1>
-        <p id="heroText"></p>
+    <section class="view" id="home">
+      <div class="kicker" id="heroKicker">Welcome</div>
+      <h1 id="heroTitle">Welcome to Chronicles</h1>
+      <img class="rule" src="art/fel-divider-line.webp" alt="">
+      <p id="heroText">A Legion 7.3.5 realm. The launcher keeps your game up to date; press Play when it is ready.</p>
+      <div class="cta">
+        <button class="btn primary" id="heroBtn" onclick="openNews(0)" hidden>Read the update</button>
+        <button class="btn" onclick="showView('newsView')">All news</button>
       </div>
-      <div class="cards" id="cards"></div>
+      <div class="section"><span class="kicker">Latest news</span><a onclick="showView('newsView')">All news ›</a></div>
+      <div class="cards" id="cards"><span class="empty">No news yet.</span></div>
+    </section>
 
-      <div class="playbar">
-        <div class="status" id="status">Starting...</div>
-        <div class="bar-row" id="barRow"><div class="bar"><div class="fill" id="fill"></div></div><span class="pct" id="pct">0%</span></div>
-        <div class="buttons">
-          <span class="play-glow"><button class="btn play" id="play" disabled onclick="playClicked()">Play</button></span>
-          <button class="btn gear" id="pause" title="Pause download" hidden onclick="pauseClicked()">⏸</button>
-          <button class="btn gear" title="Settings" onclick="openSettings()">⚙</button>
-        </div>
-      </div>
-    </main>
+    <section class="view" id="newsView" hidden>
+      <h2 class="glow">News</h2>
+      <div class="list" id="list"><span class="empty">No news yet.</span></div>
+    </section>
 
     <div class="drawer" id="drawer">
       <header>
@@ -290,72 +370,170 @@
     </div>
   </div>
 
+  <div class="dock" id="dock">
+    <div class="ring spin" id="ring"><span id="pct">0<small>%</small></span></div>
+    <div class="info">
+      <div class="line"><span id="title">Starting...</span><span class="tag" id="tag" hidden></span><span id="eta"></span></div>
+      <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+      <div class="chips" id="chips"></div>
+      <div id="detail" hidden></div>
+    </div>
+    <div class="graph" id="graph" hidden>
+      <div><span>SPEED</span><span id="peak"></span></div>
+      <svg viewBox="0 0 150 46" preserveAspectRatio="none">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#72cf42" stop-opacity=".55"/><stop offset="1" stop-color="#72cf42" stop-opacity="0"/></linearGradient></defs>
+        <path id="area" fill="url(#g)"/><path id="curve" fill="none" stroke="#b6d149" stroke-width="1.5"/>
+      </svg>
+    </div>
+    <div class="actions">
+      <span class="main-glow"><button class="btn primary" id="main" disabled onclick="mainClicked()">Updating</button></span>
+      <div class="minor">
+        <div class="menu" id="limitMenu"></div>
+        <button class="btn" id="limitBtn" onclick="toggleLimit()">Speed limit</button>
+        <button class="btn" onclick="openSettings()">Settings</button>
+      </div>
+    </div>
+  </div>
+
 <script>
   const $ = id => document.getElementById(id);
+  const SEP = "  •  "; // Go's progress text: "Downloading x  •  12.4 / 72.2 GB  •  4.2 MB/s (limit 5.0 MB/s)  •  3m10s left"
   let news = [], state = "busy";
-  let paused = false, downloading = false, hideTimer = 0, lastProgress = "";
+  let paused = false, downloading = false, pauseShown = false, hideTimer = 0, lastProgress = "";
+  let speeds = [], lastSample = 0;
 
-  // window: drag by the title bar
+  // window: drag by the top bar
   $("titlebar").addEventListener("mousedown", e => { if (e.button === 0 && !e.target.closest("button")) drag(); });
 
-  // ---- called from Go
-  function setStatus(text) { const s = $("status"); s.className = "status"; s.textContent = text; }
-  function setProgress(text, pct) {
-    if (text) { lastProgress = text; if (!paused) setStatus(text); } // paused: the status keeps "Paused"
-    $("barRow").classList.remove("hidden");
-    $("fill").style.width = pct + "%";
-    $("pct").textContent = Math.floor(pct) + "%";
+  // ---- dock
+  function setTitle(text) { $("title").textContent = text; }
+  function setTag(text, err) { const t = $("tag"); t.hidden = !text; t.textContent = text || ""; t.className = "tag" + (err ? " err" : ""); }
+  function setDetail(text, cls) { // a sentence instead of the bar and the chips (ready, error)
+    const d = $("detail"); d.hidden = !text; d.textContent = text || ""; d.className = cls || "";
+    $("bar").hidden = $("chips").hidden = !!text;
   }
-  // pause button: shown at once while bytes flow, hidden ~2 s after they stop (Go flickers between files)
+  function setRing(pct, mode) { // mode: "" percent, "spin" unknown, "ok", "err"
+    const r = $("ring");
+    r.className = "ring" + (mode === "spin" || mode === "err" ? " " + mode : "");
+    r.style.setProperty("--p", mode === "ok" ? 100 : pct);
+    $("pct").innerHTML = mode === "ok" ? "✓" : mode === "err" ? "!" : Math.floor(pct) + "<small>%</small>";
+  }
+  function chip(label, value) {
+    const c = document.createElement("span"); c.className = "chip";
+    c.append(label ? label + " " : ""); const b = document.createElement("b"); b.textContent = value; c.append(b);
+    return c;
+  }
+  function showProgress(text) { // the facts of Go's progress text as chips; the speed also feeds the graph
+    const parts = text.split(SEP), chips = $("chips");
+    chips.innerHTML = ""; $("eta").textContent = "";
+    setTitle(paused ? "Paused" : parts[0]);
+    for (const p of parts.slice(1)) {
+      if (/ left$/.test(p)) { if (!paused) $("eta").innerHTML = "<b>" + esc(p.slice(0, -5)) + "</b> left"; }
+      else if (/B\/s/.test(p)) {
+        if (paused) continue;
+        const m = p.match(/^([\d.]+) ([KM])B\/s(?: \(limit (.+)\))?/);
+        chips.append(chip("↓", m ? m[1] + " " + m[2] + "B/s" : p));
+        if (m && m[3]) chips.append(chip("limit", m[3]));
+        if (m) sample(m[2] === "K" ? m[1] / 1000 : +m[1]);
+      } else if (p.includes(" / ")) chips.append(chip("", p.replace(" / ", " of ")));
+      else chips.append(chip("", p));
+    }
+  }
+  function sample(mbps) { // one point a second, the last minute
+    const now = Date.now();
+    if (now - lastSample < 1000) return;
+    lastSample = now; speeds.push(mbps); if (speeds.length > 60) speeds.shift();
+    if (speeds.length < 2) return;
+    const peak = Math.max(...speeds, .001), step = 150 / (speeds.length - 1);
+    const pts = speeds.map((v, i) => (i * step).toFixed(1) + "," + (44 - v / peak * 40).toFixed(1));
+    $("curve").setAttribute("d", "M" + pts.join(" L"));
+    $("area").setAttribute("d", "M0,46 L" + pts.join(" L") + " L150,46 Z");
+    $("peak").textContent = "peak " + (peak < 1 ? Math.round(peak * 1000) + " KB/s" : peak.toFixed(1) + " MB/s");
+    $("graph").hidden = false;
+  }
+  function updateMain() { // the one big button: Play, Retry, or Pause / Resume while a download runs
+    const b = $("main");
+    b.disabled = false;
+    if (state === "ready") b.textContent = "Play";
+    else if (state === "error") b.textContent = "Retry";
+    else if (paused) b.textContent = "▶ Resume";
+    else if (pauseShown) b.textContent = "❚❚ Pause";
+    else { b.textContent = "Updating"; b.disabled = true; }
+    b.classList.toggle("primary", state !== "busy" || paused || b.disabled);
+  }
+  function mainClicked() {
+    if (state === "ready") { $("main").disabled = true; play(); }
+    else if (state === "error") refresh();
+    else if (paused) resumeDownload(); else pauseDownload(); // Go answers with setPaused
+  }
+
+  // ---- called from Go
+  function setStatus(text) { setTitle(text); }
+  function setProgress(text, pct) {
+    if (text) { lastProgress = text; showProgress(text); }
+    setDetail("");
+    setRing(pct, "");
+    if (!$("tag").textContent) setTag("Update");
+    $("fill").style.width = pct + "%";
+  }
+  // pause: offered at once while bytes flow, taken away ~2 s after they stop (Go flickers between files)
   function setDownloading(on) {
     downloading = on;
     clearTimeout(hideTimer);
-    if (on) $("pause").hidden = false;
-    else hideTimer = setTimeout(() => { if (!downloading && !paused) $("pause").hidden = true; }, 2000);
+    if (on) { pauseShown = true; updateMain(); }
+    else hideTimer = setTimeout(() => { if (!downloading && !paused) { pauseShown = false; updateMain(); } }, 2000);
   }
   function setPaused(on) {
     paused = on;
-    const b = $("pause");
-    b.textContent = on ? "▶" : "⏸"; b.title = on ? "Resume download" : "Pause download";
-    $("barRow").classList.toggle("paused", on);
-    if (on) {
-      b.hidden = false;
-      // only "Paused  •  12.4 / 72.2 GB": no speed or time left while nothing moves
-      const parts = lastProgress.split("  •  ");
-      setStatus(parts.length > 1 ? "Paused  •  " + parts[1] : "Paused");
-    } else {
-      if (lastProgress) setStatus(lastProgress);
-      if (!downloading) setDownloading(false);
-    }
+    $("dock").classList.toggle("paused", on);
+    setTag(on ? "" : "Update"); // the title says Paused
+    if (on) pauseShown = true;
+    if (lastProgress) showProgress(lastProgress); else if (on) setTitle("Paused");
+    if (!on && !downloading) setDownloading(false);
+    updateMain();
   }
   function clearPause() { // setBusy / setReady / setError
-    paused = downloading = false; clearTimeout(hideTimer);
-    $("pause").hidden = true; $("pause").textContent = "⏸"; $("pause").title = "Pause download";
-    $("barRow").classList.remove("paused");
+    paused = downloading = pauseShown = false; clearTimeout(hideTimer);
+    $("dock").classList.remove("paused");
+    lastProgress = ""; $("chips").innerHTML = ""; $("eta").textContent = "";
   }
   function setBusy() {
     state = "busy"; clearPause();
-    $("play").disabled = true; $("play").textContent = "Updating";
-    $("fill").style.width = "0%"; $("pct").textContent = "0%";
-    $("barRow").classList.add("hidden");
+    speeds = []; $("graph").hidden = true;
+    setDetail(""); setTag(""); setRing(0, "spin"); $("fill").style.width = "0%";
+    updateMain();
   }
-  function setReady() {
+  function setReady() { // the title holds Go's last status: "Ready to play" or the update's message
     state = "ready"; clearPause();
-    $("play").disabled = false; $("play").textContent = "Play";
-    $("status").classList.add("ok");
-    setTimeout(() => { if (state === "ready") $("barRow").classList.add("hidden"); }, 1200);
+    const msg = $("title").textContent;
+    setTitle("Ready to play"); setTag("Up to date"); setRing(100, "ok"); $("graph").hidden = true;
+    setDetail(msg && msg !== "Ready to play" ? msg : "Legion 7.3.5 · build 26972", "ok");
+    updateMain();
   }
   function setError(msg) {
     state = "error"; clearPause();
-    const s = $("status"); s.className = "status err"; s.textContent = msg;
-    $("barRow").classList.add("hidden");
-    $("play").disabled = false; $("play").textContent = "Retry";
+    setTitle("Something went wrong"); setTag("Error", true); setRing(0, "err"); $("graph").hidden = true;
+    setDetail(msg, "err");
+    updateMain();
   }
   function setRealm(r) {
+    const count = r.online && r.players != null;
     $("dot").className = "dot " + (r.online ? "on" : "off");
-    let text = r.text || (r.online ? "Realm online" : "Realm offline");
-    if (r.online && r.players != null) text = "Realm online · " + r.players + (r.players === 1 ? " player" : " players");
-    $("realm").textContent = text;
+    $("realm").textContent = r.text && !count ? r.text : r.online ? "Realm online" : "Realm offline";
+    $("playersPill").hidden = !count;
+    if (count) $("players").textContent = r.players + (r.players === 1 ? " player" : " players");
+  }
+  function newsButton(cls, i, n) {
+    const item = news[n], b = document.createElement("button");
+    b.className = cls;
+    b.innerHTML = cls === "card"
+      ? '<div class="pic"></div><div class="ico i' + i % 4 + '"></div><div class="meta"><div class="date"></div><div class="t"></div></div>'
+      : '<div class="ico i' + i % 4 + '"></div><div><div class="date"></div><div class="t"></div></div>';
+    b.querySelector(".date").textContent = item.date || "";
+    b.querySelector(".t").textContent = item.title;
+    b.onclick = () => openNews(n);
+    return b;
   }
   function setNews(list) {
     news = Array.isArray(list) ? list : [];
@@ -363,19 +541,34 @@
     const top = news[0];
     $("heroKicker").textContent = "Latest update" + (top.date ? " · " + top.date : "");
     $("heroTitle").textContent = top.title;
-    $("heroText").textContent = plain((top.body[0] || {}).value || "");
-    const cards = $("cards"); cards.innerHTML = "";
-    for (let i = 0; i < 4; i++) {
-      const n = news.length > 1 ? 1 + i % (news.length - 1) : 0, item = news[n];
-      const c = document.createElement("div");
-      c.className = "card";
-      c.innerHTML = '<div class="ico"></div><div class="date"></div><div class="t"></div>';
-      c.querySelector(".date").textContent = item.date || "";
-      c.querySelector(".t").textContent = item.title;
-      c.onclick = () => openNews(n);
-      cards.appendChild(c);
+    $("heroText").textContent = plain(((top.body || [])[0] || {}).value || "");
+    $("heroBtn").hidden = false;
+    const cards = $("cards"), all = $("list"); cards.innerHTML = all.innerHTML = "";
+    const first = news.length > 1 ? 1 : 0; // the cards are the posts after the headline one
+    for (let i = 0; i < 3 && first + i < news.length; i++) cards.append(newsButton("card", i, first + i));
+    news.forEach((_, n) => all.append(newsButton("item", n, n)));
+  }
+  function showView(id) {
+    for (const v of ["home", "newsView"]) $(v).hidden = v !== id;
+    $("tabHome").classList.toggle("on", id === "home"); $("tabNews").classList.toggle("on", id === "newsView");
+    closeNews();
+  }
+
+  // ---- speed limit menu (the same setting as in Settings; applied at once)
+  const LIMITS = [0, 1, 2, 5, 10, 20, 50];
+  async function toggleLimit() {
+    const m = $("limitMenu");
+    if (!m.classList.toggle("open")) return;
+    const cur = Number(await getLimit() || 0);
+    m.innerHTML = "";
+    for (const v of LIMITS) {
+      const b = document.createElement("button");
+      b.textContent = v ? v + " MB/s" : "Unlimited"; b.className = v === cur ? "on" : "";
+      b.onclick = async () => { m.classList.remove("open"); const err = await setLimit(v); if (err) alert(err); };
+      m.append(b);
     }
   }
+  document.addEventListener("mousedown", e => { if (!e.target.closest("#limitMenu, #limitBtn")) $("limitMenu").classList.remove("open"); });
 
   // ---- news drawer: Discord markdown (bold, links) to HTML, everything else escaped
   function esc(s) { return s.replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c])); }
@@ -412,9 +605,7 @@
   function installMsg(text) { $("installMsg").textContent = text; }
   function closeInstall() { $("install").classList.remove("open"); }
 
-  // ---- play / settings
-  function playClicked() { if (state === "ready") { $("play").disabled = true; play(); } else if (state === "error") refresh(); }
-  function pauseClicked() { if (paused) resumeDownload(); else pauseDownload(); } // Go answers with setPaused
+  // ---- settings
   async function openSettings() {
     $("folder").value = await getFolder();
     const lim = String(await getLimit() || 0), sel = $("limit");
@@ -441,7 +632,7 @@
   async function repairClicked() {
     const err = await repairClient();
     if (err) { $("settingsMsg").style.color = "var(--err)"; $("settingsMsg").textContent = err; }
-    else closeSettings(); // the progress shows under the news
+    else closeSettings(); // the progress shows in the dock
   }
   async function restoreClicked() {
     if (!confirm("Put the original client files back? The launcher's updates stop being used until you update again.")) return;
@@ -450,7 +641,7 @@
     $("settingsMsg").textContent = err || "Original client restored.";
   }
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") { closeSettings(); closeNews(); }
+    if (e.key === "Escape") { closeSettings(); closeNews(); $("limitMenu").classList.remove("open"); }
     if (e.key === "F5" || (e.ctrlKey && (e.key === "r" || e.key === "R"))) e.preventDefault(); // a reload would lose the install dialog
   });
   document.addEventListener("contextmenu", e => e.preventDefault());
