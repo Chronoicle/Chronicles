@@ -278,6 +278,22 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
                         caster->AddAura(233494, target, nullptr, 0, duration, duration);
             }
 
+            // A UA can be lengthened without any apply hook (T21 251847, spell_trigger option 22): never let Contagion end before it.
+            void KeepContagion(uint32 /*diff*/)
+            {
+                Unit* target = GetUnitOwner();
+                if (!target)
+                    return;
+
+                if (Aura* contagion = target->GetAura(233494, GetCasterGUID()))
+                    if (contagion->GetDuration() < GetDuration())
+                    {
+                        if (contagion->GetMaxDuration() < GetDuration())
+                            contagion->SetMaxDuration(GetDuration());
+                        contagion->SetDuration(GetDuration());
+                    }
+            }
+
             void HandleDispel(DispelInfo* dispelInfo)
             {
                 Unit* caster = GetCaster();
@@ -348,9 +364,8 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
                     }
                 }
 
-                // Fatal Echoes: only when the UA expires, not on dispel or death (#277)
-                AuraEffect* aurEff = caster->GetAuraEffect(199257, EFFECT_0);
-                if (!aurEff || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE || !roll_chance_i(aurEff->GetAmount()))
+                AuraEffect* aurEff = caster->GetAuraEffect(199257, EFFECT_0); // Fatal Echoes
+                if (!aurEff || !roll_chance_i(aurEff->GetAmount()))
                     return;
 
                 caster->CastSpell(target, GetSpellInfo()->Id, true);
@@ -359,6 +374,7 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
             void Register() override
             {
                 OnDispel += AuraDispelFn(spell_warl_unstable_affliction_AuraScript::HandleDispel);
+                OnAuraUpdate += AuraUpdateFn(spell_warl_unstable_affliction_AuraScript::KeepContagion);
                 AfterEffectApply += AuraEffectApplyFn(spell_warl_unstable_affliction_AuraScript::OnApply, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK);
                 AfterEffectRemove += AuraEffectRemoveFn(spell_warl_unstable_affliction_AuraScript::OnRemove, EFFECT_0, SPELL_AURA_PERIODIC_DAMAGE, AURA_EFFECT_HANDLE_REAL);
             }
