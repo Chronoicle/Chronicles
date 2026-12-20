@@ -941,7 +941,9 @@ bool Spell::SpellDummyTriggered(SpellEffIndex effIndex)
                 {
                     if (explTarget)
                     {
-                        if (Aura* aura = explTarget->GetAura(spell_trigger))
+                        // Path of Flame (#282) copies only the caster's own Flame Shock, not another shaman's.
+                        ObjectGuid sourceCaster = m_spellInfo->Id == 210621 ? m_caster->GetGUID() : ObjectGuid::Empty;
+                        if (Aura* aura = explTarget->GetAura(spell_trigger, sourceCaster))
                         {
                             Aura* copyAura = m_caster->AddAura(spell_trigger, triggerTarget);
                             if(!copyAura)
