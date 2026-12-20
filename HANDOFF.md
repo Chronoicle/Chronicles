@@ -1,56 +1,51 @@
 # Handoff: current state (update at the end of every task)
 
-Last updated: 2026-12-19 evening by Claude (Christian's lead session in Orca).
+Last updated: 2026-12-20 14:30 UTC by Claude (Christian's lead session in Orca).
 
 History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-until-2026-11-03.md`. It is useful for how a fix was made, not for what is live: the world database was rebuilt in December 2026 (see `AGENTS.md`, "Database notes").
 
 ## Where we are
 
 - **One public realm, "Chronicles"**, at `chronicles-wow.com` since 2026-12-16: Gigahost gateway, then the homelab VM. Server map and access are in `AGENTS.md`.
-- **The live worldserver is still 5f5c501** (PR #237, deployed 2026-12-19 02:18 UTC). Rollback binary `/opt/chronicles/bin/worldserver.bak-pre237-20261219-0217`.
-- **`main` is ahead of live**: the crash guard for keystones, thirteen gameplay fixes and two keystone code changes were merged on 2026-12-19 (list below). None of it has been built on the homelab, deployed or tested in game. One build, one deploy and one restart (owner's "restart now") bring it live.
-- **Staged config, applies at the next restart of any kind:** experience rates 3 to 100 in the guest's `worldserver.conf` (#247). Backup `worldserver.conf.bak-rates247-20261219-1645`. Reputation, drop, honor and gold stay at 1 (owner).
-- **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244, behind the findings below).
-- No deploy lock is held.
+- **The live worldserver is `main` at 19663e5**, deployed 2026-12-20 14:36 UTC (owner: "restart now"). Binary sha256 `c5bffc7e9af949c8...`. Rollback binary `/opt/chronicles/bin/worldserver.bak-19663e5-20261220-1435` (build `ce0d016`).
+- **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244).
+- The deploy lock is `/opt/chronicles/DEPLOY.lock` (PR #305). None is held.
+- Every deploy has a `Live:` comment on its issues with sha256, backup, checks and undo. `CHANGES.md` has one line per deploy.
 
-## Merged on 2026-12-19, not deployed
+## Deploys of 2026-12-19 and 2026-12-20 (UTC)
 
-Each was written by a team member, reviewed by a different model (GPT) and built by GitHub. None is tested in game. The in-game test for each is in its issue.
+| When | Build | What went live |
+|---|---|---|
+| 19 Dec 02:18 | `5f5c501` | PR #237 |
+| 19 Dec 18:33 | `7ae1118` | Keystone crash guard, Shadowmoon Burial Grounds keystone code (#252), fixes #257 #258 #259 #261 #262 #263 #264 #267 #268 #269 #270 #271, experience x100 (#247) |
+| 19 Dec 20:31 | same | SQL only: #255 Shadowmoon keystone data, #266 Hunter's Advantage, #246 stack sizes (663 items) and artifact ranks, #298 HealthScalingExpansion 6 on 4,932 Legion creatures |
+| 19 Dec 21:41 | same | SQL: #300 Normal-difficulty health rows (516) |
+| 19 Dec 23:06 | `8b1805c` | Tyrannical 30 percent and tooltip row (#302), The Everbloom keystone code (#293) |
+| 20 Dec 03:23 | `2338106` | #240, #241, boss timers #323 #324, fixes #275 #276 #283 (with SQL) #284, deploy lock docs #305 |
+| 20 Dec 03:58 | `ce0d016` | Jarvis gossip crash #337 (PR #338, review waived by the owner), Path of Flame #282 (with SQL), aura 270 per caster #329, Warglaives name #219 (SQL) |
+| 20 Dec 05:13 | launcher manifest | Clients on base builds `3b0517b5...` and `363cbcdc...` accepted, two blobs added (#339). Undo: `manifest_before_oldbase_20261220.json` on the VPS |
+| 20 Dec 14:36 | `19663e5` | PvP item scale #278, Contagion #277 (with SQL), Undead Paladin #331 (with SQL; client behaviour untested) |
 
-| Issue | Change |
-|---|---|
-| #252 step 1 | A keystone for a dungeon without keystone scenario data gives an error and no longer asserts; only dungeons with a weight enter the random key pool |
-| #252 | Shadowmoon Burial Grounds: keystone start position and scenario mapping (weight 0, GM key only) |
-| #257 | Incarnation, Ascendance and other ignore-cooldown spells keep their first cooldown on recast |
-| #258 | Mythic+ battle resurrection uses shared charges and has no personal cooldown. Also in raids: a Soulstone self-resurrection in a boss fight uses a charge |
-| #259 | Pet cooldowns survive dismiss, relog and revive (keep `CharacterDatabase.WorkerThreads = 1`) |
-| #261 | Mastery: Lightbringer works between 30 and 40 yards |
-| #262 | Bonus armor item stat gives armor |
-| #263 | Glaidalis applies Grievous Tear only on the first leap (owner: follow uwow, differs from retail) |
-| #264 | Viz'aduum phase changes cannot be skipped or doubled; no damage below the next threshold while he flies |
-| #266 | SQL `sql/custom/fix_266_hunters_advantage.sql` (+ undo): **merged as a file, not applied to the database** |
-| #267 | Killing Spree keeps going when its victim dies and never targets the rogue |
-| #268 | Prayer of Mending jumps only on hits that deal or absorb damage |
-| #269 | Normalized weapon speed 3.3 (two-handers) and 1.7 (daggers), as on uwow (owner): two-hander abilities lose 8.3 percent of their attack-power part, daggers 5.6 |
-| #270 | Master of Subtlety lasts 5 seconds |
-| #271 | A kill by a pet or totem fires the owner's on-kill effects once |
+Confirmed in game by the owner: #282, #337, #339. Almost everything else is labelled `live` + `needs-test`.
 
 ## Open pull requests
 
 | PR | What | State |
 |---|---|---|
-| #293 | The Everbloom keystone code (Ancient Protectors credit, start position, scenario) | Built; second-model review running |
-| #255 (draft) | Shadowmoon Burial Grounds keystone data SQL | Apply only after the crash guard is live. Uses fixed `hotfix_data` Ids 2344524 to 2344538 |
-| #265 (draft) | #246 stack sizes for 663 items and the Affliction Warlock artifact trait at 30 percent | Owner: port both. Takes `hotfix_data` Ids as MAX+1 at apply time, so apply #255 first |
-| #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish; needs the results of #245, #249 and #252 |
-| branch `chronoicle/252-wp6-everbloom-data` | The Everbloom keystone data SQL | Pushed, no pull request yet |
+| #297 (draft) | Tool: apply a character snapshot | Draft |
+| #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
+| #242 | Companion: read-only creature lookup | Open |
+
+Branches without a pull request: `chronoicle/335-tormentorum`, `-335-ashgolm`, `-335-cordana` (Vault of the Wardens, not reviewed; Cordana's code and SQL go together), `chronoicle/334-object-names` (17 of 551 garbled object names), `chronoicle/252-wp6-everbloom-data`, `chronoicle/209-english-quest-texts` (owner: do not apply; #336 keeps the 200 rows).
+
+The sections below were written on 2026-12-19 and may be behind; the issues are the source of truth.
 
 ## Keystones for Warlords dungeons (#252)
 
 Plan: `Documents\Codex\uwow-parity-20261219\wodkeys\PLAN.md` on the owner's desktop. Owner decisions: Legion rewards, creatures scale to 110 only inside keys, uwow's retuned spell rows only if test runs need them, weight 6.5 once a dungeon is tested, Grimrail Depot last.
 
 Still missing before a key run works in Shadowmoon Burial Grounds:
-1. Deploy `main`, then apply the data SQL of #255.
+1. Apply the data SQL of #255 (the crash guard is live now), then restart.
 2. Font of Power (246779), start door (239323) and end chest (252676) spawns in map 1176; their positions have to be taken in game with `.gps`. The chest has no loot yet.
 3. Scaling: the creatures are level 100 to 103 with a fixed scaling row.
 4. Test with `.addmythickey 1176 <level>`; only then give the map a weight.
@@ -80,7 +75,8 @@ Confirmed and not started: #275 spell charges ignore haste while recharging (nee
 
 ## Waiting for the owner
 
-- **"restart now"** after a homelab build of `main`: brings the merged fixes and the x100 experience rate live. Then the SQL of #266, #255 and #265 can be applied (each needs a restart to take effect).
+- In-game tests of what went live on 2026-12-19 (see the issues labelled `live` + `needs-test`).
+- OK to apply the SQL of #266, #255 and #265 and a second "restart now".
 - #248: the measuring runs on uwow.
 - The custom items and item-level bonus lists that uwow's Legion x100 sends as hotfixes (4,149 items, 260 bonus rows): port or not.
 - #260 and #278: fix or leave.
