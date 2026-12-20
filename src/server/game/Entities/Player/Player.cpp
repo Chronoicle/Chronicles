@@ -4260,8 +4260,8 @@ void Player::EnablePvpRules(bool recalcItems /*= true*/)
     {
         for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
             if (auto item = m_items[i])
-                if (auto pvpItem = sPvpItemStore.LookupEntry(item->GetEntry()))
-                    SetEquippedItemScaleIlvl(item, i, pvpItem->ItemLevelDelta);
+                if (uint8 delta = sDB2Manager.GetPvpItemLevelDelta(item->GetEntry()))
+                    SetEquippedItemScaleIlvl(item, i, delta);
     }
 
     AddAura(SPELL_PVP_RULES_ENABLED, this);
