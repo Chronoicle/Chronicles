@@ -1674,6 +1674,18 @@ class spell_sha_path_of_flame : public SpellScript
 {
     PrepareSpellScript(spell_sha_path_of_flame);
 
+    // Break-on-damage comes from the aura interrupt flag or from SPELL_ATTR0_BREAKABLE_BY_DAMAGE (Polymorph, Fear).
+    // HasCrowdControlAuraType checks both, per aura type.
+    static bool HasDamageBreakableCrowdControl(Unit* unit)
+    {
+        if (unit->HasNegativeAuraWithInterruptFlag(AURA_INTERRUPT_FLAG_TAKE_DAMAGE))
+            return true;
+        for (AuraType type : { SPELL_AURA_MOD_CONFUSE, SPELL_AURA_MOD_FEAR, SPELL_AURA_MOD_FEAR_2, SPELL_AURA_MOD_STUN, SPELL_AURA_MOD_ROOT, SPELL_AURA_MOD_ROOTED, SPELL_AURA_TRANSFORM })
+            if (unit->HasCrowdControlAuraType(type))
+                return true;
+        return false;
+    }
+
     void FilterTargets(std::list<WorldObject*>& targets)
     {
         Unit* caster = GetCaster();
@@ -1687,7 +1699,7 @@ class spell_sha_path_of_flame : public SpellScript
         targets.remove_if([primary](WorldObject* object)
         {
             Unit* unit = object->ToUnit();
-            return !unit || unit == primary || unit->HasNegativeAuraWithInterruptFlag(AURA_INTERRUPT_FLAG_TAKE_DAMAGE);
+            return !unit || unit == primary || HasDamageBreakableCrowdControl(unit);
         });
         if (targets.empty())
             return;
