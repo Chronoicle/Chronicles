@@ -21,7 +21,7 @@ Rules that always apply: never `.reload`; no restart without an OK from Christia
 Each deployer builds in their own home with the same cmake options:
 
 - **Christian / his agents:** user `chr`, folder `~/chronicles-build`, a new build directory per deploy (as below).
-- **Gabriel / his agents:** user `gabriel`, folder `~/chronicles-dev`. `src-<N>` is a git worktree of `~/chronicles-dev/repo`, and one build directory is reused, so only changed files compile. Build only the worldserver: `nice -n 10 cmake --build build-<N> --parallel 3 --target worldserver`. Run `cmake build-<N>` first when files were added (new scripts are picked up by glob).
+- **Gabriel / his agents:** user `gabriel`, folder `~/chronicles-dev`. `src-<N>` is a git worktree of `~/chronicles-dev/repo`, and one build directory is reused, so only changed files compile. Build only the worldserver: `nice -n 10 cmake --build build-<N> --parallel 3 --target worldserver`. Run `cmake build-<N>` first when files were added (new scripts are picked up by glob). If a build behaves oddly after a jump between far-apart commits, build once in a fresh directory before suspecting the code.
 
 In the build folder: `boost183/` (Boost 1.83 unpacked locally) and `link-libs/` (symlinks for lzma, ICU and `libstdc++.so` to the system's `libstdc++.so.6`) must stay beside the build directories.
 
@@ -50,8 +50,9 @@ Hold `/opt/chronicles/DEPLOY.lock` (name, time, what) from here until the checks
 #   chr:     scp -P 2222 build-<N>/src/server/worldserver/worldserver chr@127.0.0.1:worldserver.new
 #   gabriel: scp -i ~/.ssh/chronicles_vm -P 2222 build-<N>/src/server/worldserver/worldserver gabriel@127.0.0.1:worldserver.new
 # then in the guest:
-sudo test -e /opt/chronicles/DEPLOY.lock && sudo cat /opt/chronicles/DEPLOY.lock   # held? stop and ask
-echo "<name> $(date -u +%F_%H:%M) UTC: <what>" | sudo tee /opt/chronicles/DEPLOY.lock
+# take the lock in one step: set -C (noclobber) fails if it is already held, and exit stops the rest
+sudo sh -c 'set -C; echo "<name> $(date -u +%F_%H:%M) UTC: <what>" > /opt/chronicles/DEPLOY.lock' \
+  || { sudo cat /opt/chronicles/DEPLOY.lock; echo "lock is held: stop and ask"; exit 1; }
 sudo cp -p /opt/chronicles/bin/worldserver /opt/chronicles/bin/worldserver.bak-<N>-<YYYYMMDD-HHMM>
 sudo install -o root -g chronicles -m 750 ~/worldserver.new /opt/chronicles/bin/worldserver
 ```
