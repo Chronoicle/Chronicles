@@ -6,6 +6,7 @@ UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 104215
 UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 104217 AND minlevel = 112 AND maxlevel = 112;
 UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 104270 AND minlevel = 111 AND maxlevel = 111;
 UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 104278 AND minlevel = 111 AND maxlevel = 111;
+UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 96512 AND minlevel = 112 AND maxlevel = 112;
 UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 99192 AND minlevel = 112 AND maxlevel = 112;
 UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 99200 AND minlevel = 112 AND maxlevel = 112;
 UPDATE creature_template SET minlevel = 110, maxlevel = 110 WHERE entry = 103344 AND minlevel = 112 AND maxlevel = 112;
@@ -56,6 +57,7 @@ UPDATE creature_difficulty_stat SET HealthModifier = 57.904 WHERE entry = 104215
 UPDATE creature_difficulty_stat SET HealthModifier = 61.523 WHERE entry = 104217 AND difficulty = 1 AND ABS(HealthModifier - 57.4879) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 20.68 WHERE entry = 104270 AND difficulty = 1 AND ABS(HealthModifier - 19.9903) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 20.68 WHERE entry = 104278 AND difficulty = 1 AND ABS(HealthModifier - 19.9903) < 0.0001;
+UPDATE creature_difficulty_stat SET HealthModifier = 72.38 WHERE entry = 96512 AND difficulty = 1 AND ABS(HealthModifier - 67.6328) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 80.652 WHERE entry = 99192 AND difficulty = 1 AND ABS(HealthModifier - 75.3623) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 72.38 WHERE entry = 99200 AND difficulty = 1 AND ABS(HealthModifier - 67.6328) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 72.38 WHERE entry = 103344 AND difficulty = 1 AND ABS(HealthModifier - 67.6328) < 0.0001;

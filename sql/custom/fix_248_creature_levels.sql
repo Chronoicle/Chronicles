@@ -1,5 +1,5 @@
 -- #248: Legion dungeon creatures at uwow's level (owner decision 2026-12-20: raise the level, do not compensate through health).
--- Template level of 37 creatures raised by 1 or 2 (Halls of Valor, Eye of Azshara, Vault of the Wardens, Darkheart Thicket,
+-- Template level of 38 creatures raised by 1 or 2 (Halls of Valor, Eye of Azshara, Vault of the Wardens, Darkheart Thicket,
 -- Court of Stars, Maw of Souls, The Arcway). Scaled non-boss creatures also get LevelScalingMax raised, because their level per
 -- target is clamp(player level + delta, min, max) (Creature::GetLevelForTarget). Bosses (classification 3) use player level + 3
 -- per target and the template level for health, so their scaling rows stay.
@@ -14,6 +14,7 @@ UPDATE creature_template SET minlevel = 112, maxlevel = 112 WHERE entry = 104215
 UPDATE creature_template SET minlevel = 112, maxlevel = 112 WHERE entry = 104217 AND minlevel = 110 AND maxlevel = 110;
 UPDATE creature_template SET minlevel = 111, maxlevel = 111 WHERE entry = 104270 AND minlevel = 110 AND maxlevel = 110;
 UPDATE creature_template SET minlevel = 111, maxlevel = 111 WHERE entry = 104278 AND minlevel = 110 AND maxlevel = 110;
+UPDATE creature_template SET minlevel = 112, maxlevel = 112 WHERE entry = 96512 AND minlevel = 110 AND maxlevel = 110;
 UPDATE creature_template SET minlevel = 112, maxlevel = 112 WHERE entry = 99192 AND minlevel = 110 AND maxlevel = 110;
 UPDATE creature_template SET minlevel = 112, maxlevel = 112 WHERE entry = 99200 AND minlevel = 110 AND maxlevel = 110;
 UPDATE creature_template SET minlevel = 112, maxlevel = 112 WHERE entry = 103344 AND minlevel = 110 AND maxlevel = 110;
@@ -66,6 +67,7 @@ UPDATE creature_difficulty_stat SET HealthModifier = 54.1063 WHERE entry = 10421
 UPDATE creature_difficulty_stat SET HealthModifier = 57.4879 WHERE entry = 104217 AND difficulty = 1 AND ABS(HealthModifier - 61.523) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 19.9903 WHERE entry = 104270 AND difficulty = 1 AND ABS(HealthModifier - 20.68) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 19.9903 WHERE entry = 104278 AND difficulty = 1 AND ABS(HealthModifier - 20.68) < 0.0001;
+UPDATE creature_difficulty_stat SET HealthModifier = 67.6328 WHERE entry = 96512 AND difficulty = 1 AND ABS(HealthModifier - 72.38) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 75.3623 WHERE entry = 99192 AND difficulty = 1 AND ABS(HealthModifier - 80.652) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 67.6328 WHERE entry = 99200 AND difficulty = 1 AND ABS(HealthModifier - 72.38) < 0.0001;
 UPDATE creature_difficulty_stat SET HealthModifier = 67.6328 WHERE entry = 103344 AND difficulty = 1 AND ABS(HealthModifier - 72.38) < 0.0001;
