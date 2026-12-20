@@ -85,6 +85,13 @@ public:
             DoCast(me, SPELL_TORMENT, true);
             healthPct = 71;
             tpCount = 0;
+
+            // Dungeon journal (JournalEncounterSection 12672): "In Mythic difficulty, Sap Soul is not interruptable."
+            // Client data has one SpellCategories row for 200905 (PreventionType 1, all difficulties) and the core
+            // ignores per-difficulty rows anyway, so block the interrupt effect on Mythic and keystones. Sap Soul is
+            // his only interruptible spell (Teleport 200898 and Open Prisons 196821 have no prevention type).
+            bool mythic = GetDifficultyID() == DIFFICULTY_MYTHIC_DUNGEON || GetDifficultyID() == DIFFICULTY_MYTHIC_KEYSTONE;
+            me->ApplySpellImmune(0, IMMUNITY_EFFECT, SPELL_EFFECT_INTERRUPT_CAST, mythic);
         }
 
         void EnterCombat(Unit* /*who*/) override
