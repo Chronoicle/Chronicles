@@ -752,6 +752,7 @@ namespace
     QuestPackageItemContainer _questPackages;
     ToyItemIdsContainer _toys;
     HeirloomItemsContainer _heirlooms;
+    std::unordered_map<uint32, uint8> _pvpItemLevelDeltas;
     std::map<std::tuple<uint8 /*level*/, uint8 /*typeID*/>, uint32 /*nextLevelXP*/> _garrFollowerLevelXP;
     std::map<std::tuple<uint8 /*quality*/, uint8 /*typeID*/>, uint32 /*nextQualityXP*/> _garrFollowerQualityXP;
     AchievementParentContainer _achievementParentList;
@@ -1269,7 +1270,7 @@ uint32 DB2Manager::LoadStores(std::string const& dataPath, uint32 defaultLocale)
     //LOAD_DB2(sJournalTierStore);
     //LOAD_DB2(sJournalTierXInstanceStore);
     LOAD_DB2(sKeyChainStore);
-    //LOAD_DB2(sKeystoneAffixStore);
+    LOAD_DB2(sKeystoneAffixStore); // loaded so the hotfixes.keystone_affix row (Tyrannical text, #302) reaches the client
     //LOAD_DB2(sLanguagesStore);
     LOAD_DB2(sLanguageWordsStore);
     //LOAD_DB2(sLfgDungeonExpansionStore);
@@ -1613,6 +1614,9 @@ void DB2Manager::InitDB2CustomStores()
 
     for (HeirloomEntry const* heirloom : sHeirloomStore)
         _heirlooms[heirloom->ItemID] = heirloom;
+
+    for (PVPItemEntry const* pvpItem : sPvpItemStore) // the store is keyed by row ID, not by item
+        _pvpItemLevelDeltas[pvpItem->ItemID] = pvpItem->ItemLevelDelta;
 
     for (AreaGroupMemberEntry const* areaGroupMember : sAreaGroupMemberStore)
     {
@@ -2891,6 +2895,12 @@ std::set<uint32> const* DB2Manager::GetItemsByBonusTree(uint32 itemBonusTreeMod)
 std::set<ItemBonusTreeNodeEntry const*> const* DB2Manager::GetItemBonusSet(uint32 itemBonusTree) const
 {
     return Trinity::Containers::MapGetValuePtr(_itemBonusTrees, itemBonusTree);
+}
+
+uint8 DB2Manager::GetPvpItemLevelDelta(uint32 itemId) const
+{
+    auto itr = _pvpItemLevelDeltas.find(itemId);
+    return itr != _pvpItemLevelDeltas.end() ? itr->second : 0;
 }
 
 HeirloomEntry const* DB2Manager::GetHeirloomByItemId(uint32 itemId) const

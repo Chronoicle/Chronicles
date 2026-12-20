@@ -4256,15 +4256,13 @@ void Player::EnablePvpRules(bool recalcItems /*= true*/)
         return;
     }
 
-    if (recalcItems)
-    {
-        for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
-            if (auto item = m_items[i])
-                if (auto pvpItem = sPvpItemStore.LookupEntry(item->GetEntry()))
-                    item->SetScaleIlvl(pvpItem->ItemLevelDelta);
-    }
-
     AddAura(SPELL_PVP_RULES_ENABLED, this);
+
+    // The item scale is only on while the rules aura is: losing that aura is what turns it off again (HandleAuraPvpTalents).
+    // Not below 110 (the rules do not count as on there), not for a ghost (the aura does not apply) and not with
+    // always-on PvP talents (DisablePvpRules never ends those).
+    if (recalcItems && getLevel() == 110 && HasAura(SPELL_PVP_RULES_ENABLED) && !sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME))
+        SetPvpItemScale(true);
 
     if (!HasSpell(195710))
         CastSpell(this, 208682, true); //Learn Gladiator's Medallion
@@ -4315,16 +4313,42 @@ void Player::DisablePvpRules(bool recalcItems /*= true*/, bool checkZone/* = tru
         if (!m_session->PlayerLogout()) // If we logout item delete, why need recalc stat?
         {
             if (recalcItems)
-            {
-                for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
-                    if (auto item = m_items[i])
-                        item->SetScaleIlvl(0);
-            }
+                SetPvpItemScale(false);
         }
 
     }
     else if (auto aura = GetAura(SPELL_PVP_RULES_ENABLED))
         aura->SetDuration(aura->GetSpellInfo()->GetMaxDuration());
+}
+
+// PvP items are worth more item levels while PvP rules are on (PVPItem.db2). An item's stats depend on its scale
+// (Item::GetItemLevel), so _ApplyItemBonuses sets the scale when it applies an item and clears it when it removes one:
+// what is removed is always what was added (#278), and an item put on or taken off later gets the right scale too.
+void Player::SetPvpItemScale(bool on)
+{
+    if (m_pvpItemScale == on)
+        return;
+
+    m_pvpItemScale = on;
+
+    uint64 health = GetHealth(); // removing stamina clamps health to the lower maximum: give it back afterwards
+    for (uint8 i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
+    {
+        Item* item = m_items[i];
+        if (!item || !item->GetModsApplied() || item->GetScaleIlvl() == GetPvpItemScale(item))
+            continue;
+
+        _ApplyItemBonuses(item, i, false);
+        _ApplyItemBonuses(item, i, true);
+    }
+
+    if (IsAlive())
+        SetHealth(std::min(health, GetMaxHealth()));
+}
+
+uint32 Player::GetPvpItemScale(Item const* item) const
+{
+    return m_pvpItemScale ? sDB2Manager.GetPvpItemLevelDelta(item->GetEntry()) : 0;
 }
 
 bool Player::HasPvpRulesEnabled()
@@ -5903,6 +5927,15 @@ uint8 Player::GetMaxSpellCategoryCharges(uint32 category) const
     return categoryEntry ? GetMaxSpellCategoryCharges(categoryEntry) : 0;
 }
 
+// A new recharge duration keeps the progress of the charge that is recharging,
+// as the client does when haste or a charge recovery aura changes.
+static void SetChargeRegenTime(SpellChargeData& data, uint32 regenTime)
+{
+    if (data.charges < data.maxCharges && data.chargeRegenTime)
+        data.timer = uint32(uint64(data.timer) * regenTime / data.chargeRegenTime);
+    data.chargeRegenTime = regenTime;
+}
+
 void Player::TakeSpellCharge(SpellInfo const* spellInfo)
 {
     if (!spellInfo->Categories.ChargeCategory)
@@ -5944,7 +5977,7 @@ void Player::TakeSpellCharge(SpellInfo const* spellInfo)
         if (!data.charges)
             return;
 
-        data.chargeRegenTime = GetSpellCategoryChargesTimer(categoryEntry, spellInfo, true);
+        SetChargeRegenTime(data, GetSpellCategoryChargesTimer(categoryEntry, spellInfo, true));
         data.maxCharges = GetMaxSpellCategoryCharges(categoryEntry);
 
         _delay = data.chargeRegenTime;
@@ -5973,13 +6006,13 @@ void Player::UpdateSpellCharges(uint32 diff)
         if (data.charges == data.maxCharges)
             continue;
 
-        uint32 chargeRegenTime = data.chargeRegenTime;
         data.timer += diff * data.speed;
 
-        while (data.timer >= chargeRegenTime && data.charges < data.maxCharges)
+        while (data.timer >= data.chargeRegenTime && data.charges < data.maxCharges)
         {
-            data.chargeRegenTime = GetSpellCategoryChargesTimer(data.categoryEntry, data.spellInfo);
+            // the finished charge took the old duration; the next one recharges at the current rate
             data.timer -= data.chargeRegenTime;
+            data.chargeRegenTime = GetSpellCategoryChargesTimer(data.categoryEntry, data.spellInfo);
             ++data.charges;
             if (data.charges == data.maxCharges)
                 data.timer = 0;
@@ -6018,7 +6051,6 @@ void Player::RecalculateSpellCategoryRegenTime(uint32 category)
         return;
 
     SpellChargeData& data = itr->second;
-    // data.chargeRegenTime = GetSpellCategoryChargesTimer(data.categoryEntry);
     uint8 maxCharges = GetMaxSpellCategoryCharges(data.categoryEntry);
     if (!maxCharges)
     {
@@ -6026,11 +6058,16 @@ void Player::RecalculateSpellCategoryRegenTime(uint32 category)
         return;
     }
 
-    // if (data.timer > data.chargeRegenTime)
-        // data.timer = data.chargeRegenTime;
+    SetChargeRegenTime(data, GetSpellCategoryChargesTimer(data.categoryEntry, data.spellInfo));
 
-    if (!data.timer)
-        data.charges = maxCharges;
+    if (data.charges >= data.maxCharges || !IsInWorld())
+        return;
+
+    WorldPackets::Spells::SetSpellCharges setcharges;
+    setcharges.Category = category;
+    setcharges.NextRecoveryTime = data.timer < data.chargeRegenTime ? data.chargeRegenTime - data.timer : 0;
+    setcharges.ConsumedCharges = data.maxCharges - data.charges;
+    SendDirectMessage(setcharges.Write());
 }
 
 void Player::RestoreSpellCategoryCharges(uint32 categoryId)
@@ -10569,6 +10606,9 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
 
     item->SetModsApplied(apply);
 
+    if (apply)
+        item->SetScaleIlvl(GetPvpItemScale(item));
+
     uint32 itemLevel = item->GetItemLevel(GetEffectiveLevel());
     float combatRatingMultiplier = 1.0f;
     if (GtCombatRatingsMultByILvl const* ratingMult = sCombatRatingsMultByILvlGameTable.GetRow(itemLevel))
@@ -10833,6 +10873,9 @@ void Player::_ApplyItemBonuses(Item* item, uint8 slot, bool apply)
 
     if (CanUseAttackType(attType))
         _ApplyWeaponDamage(slot, item, apply);
+
+    if (!apply)
+        item->SetScaleIlvl(0); // an item whose bonuses are off (bag, broken) has no PvP scale
 }
 
 void Player::_ApplyWeaponDamage(uint8 slot, Item* item, bool apply)
@@ -30154,7 +30197,7 @@ void Player::SendSpellChargeData()
     for (SpellChargeDataMap::const_iterator itr = m_spellChargeData.begin(); itr != m_spellChargeData.end(); ++itr)
     {
         SpellChargeData const& chargeData = itr->second;
-        int32 diff = int32(chargeData.categoryEntry->ChargeRecoveryTime) - int32(chargeData.timer);
+        int32 diff = int32(chargeData.chargeRegenTime) - int32(chargeData.timer);
         if (diff < 0)
             diff = 0;
 

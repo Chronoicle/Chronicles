@@ -518,7 +518,7 @@ pAuraEffectHandler AuraEffectHandler[TOTAL_AURAS]=
     &AuraEffect::HandleAuraModChargeRecoveryMod,                  //454 SPELL_AURA_CHARGE_RECOVERY_MULTIPLIER
     &AuraEffect::HandleAuraModRoot,                               //455 SPELL_AURA_MOD_ROOTED
     &AuraEffect::HandleNULL,                                      //456 SPELL_AURA_CHARGE_RECOVERY_AFFECTED_BY_HASTE
-    &AuraEffect::HandleNoImmediateEffect,                         //457 SPELL_AURA_CHARGE_RECOVERY_AFFECTED_BY_HASTE_REGEN
+    &AuraEffect::HandleAuraModChargeRecoveryMod,                  //457 SPELL_AURA_CHARGE_RECOVERY_AFFECTED_BY_HASTE_REGEN
     &AuraEffect::HandleNoImmediateEffect,                         //458 SPELL_AURA_IGNORE_DUAL_WIELD_HIT_PENALTY
     &AuraEffect::HandleDisableMovementForce,                      //459 SPELL_AURA_DISABLE_MOVEMENT_FORCE
     &AuraEffect::HandleNoImmediateEffect,                         //460 SPELL_AURA_RESET_COOLDOWNS_AT_DUEL_START
@@ -8948,18 +8948,19 @@ void AuraEffect::HandleAuraModCharges(AuraApplication const* aurApp, uint8 mode,
 
 void AuraEffect::HandleAuraModChargeRecoveryMod(AuraApplication const* aurApp, uint8 mode, bool apply) const
 {
-    if (!(mode & AURA_EFFECT_HANDLE_REAL))
+    if (!(mode & AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK))
+        return;
+
+    // On an amount change (haste for 457) the first call still has the old amount; act on the second.
+    // On a real remove the effect is already unregistered, so the recalculation leaves it out.
+    if (!apply && !(mode & AURA_EFFECT_HANDLE_REAL))
         return;
 
     Player* target = aurApp->GetTarget()->ToPlayer();
     if (!target)
         return;
 
-    if (apply)
-    {
-        target->RecalculateSpellCategoryRegenTime(GetMiscValue());
-        target->SendSpellChargeData();
-    }
+    target->RecalculateSpellCategoryRegenTime(GetMiscValue());
 }
 
 void AuraEffect::HandleBattlegroundFlag(AuraApplication const* aurApp, uint8 mode, bool apply) const
@@ -9389,6 +9390,8 @@ void AuraEffect::HandleAuraPvpTalents(AuraApplication const* auraApp, uint8 mode
         else if (!target->HasAuraType(SPELL_AURA_PVP_TALENTS))
         {
             plr->TogglePvpTalents(false);
+            if (!plr->GetSession()->PlayerLogout()) // the rules can also end by the aura running out after combat
+                plr->SetPvpItemScale(false);
         }
 
         plr->SendOperationsAfterDelay(OAD_RECALC_PVP_BP);

@@ -180,7 +180,7 @@ public:
                     case EVENT_COAT_CHECK:
                         DoCast(me, SPELL_CONVERS_COAT, true);
                         DoCastVictim(SPELL_COAT_CHECK);
-                        events.RescheduleEvent(EVENT_COAT_CHECK, 30000);
+                        events.RescheduleEvent(EVENT_COAT_CHECK, 36500);
                         break;
                 }
             }

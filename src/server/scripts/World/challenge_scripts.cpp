@@ -59,7 +59,7 @@ class spell_challengers_might : public AuraScript
         {
             if (challenge->HasAffix(Affixes::Tyrannical))
             {
-                modHealth *= 1.4f;
+                modHealth *= 1.3f; // uwow: Tyrannical is 30% boss health (retail 7.3.5: 40%), owner decision #302
                 modDamage *= 1.15f;
             }
         }

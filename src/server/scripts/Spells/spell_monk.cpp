@@ -58,22 +58,25 @@ class spell_monk_storm_earth_and_fire : public SpellScriptLoader
         {
             PrepareAuraScript(spell_monk_storm_earth_and_fire_AuraScript);
 
+            // When the buff ends or is cancelled, the spirits (summon slots 3 and 4) leave with it (#239).
+            // This was bound to aura 79, but effect 0 of 137639 is aura 108, so it never ran; and the
+            // ComonOnHome it called is empty.
             void RemoveEff(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
             {
-                if (Unit* caster = GetCaster())
-                {
-                    for (uint8 i = 3; i < 5; ++i)
-                        if (caster->m_SummonSlot[i])
-                            if (Creature* crt = caster->GetMap()->GetCreature(caster->m_SummonSlot[i]))
-                                if (!crt->IsDespawn())
-                                    if (CreatureAI* crtAI = crt->AI())
-                                        crtAI->ComonOnHome();
-                }
+                Unit* caster = GetCaster();
+                if (!caster)
+                    return;
+
+                for (uint8 i = 3; i < 5; ++i)
+                    if (caster->m_SummonSlot[i])
+                        if (Creature* crt = caster->GetMap()->GetCreature(caster->m_SummonSlot[i]))
+                            if (crt->GetEntry() == NPC_FIRE_SPIRIT || crt->GetEntry() == NPC_EARTH_SPIRIT)
+                                crt->DespawnOrUnsummon();
             }
 
             void Register() override
             {
-                OnEffectRemove += AuraEffectRemoveFn(spell_monk_storm_earth_and_fire_AuraScript::RemoveEff, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, AURA_EFFECT_HANDLE_REAL);
+                OnEffectRemove += AuraEffectRemoveFn(spell_monk_storm_earth_and_fire_AuraScript::RemoveEff, EFFECT_0, SPELL_AURA_ADD_PCT_MODIFIER, AURA_EFFECT_HANDLE_REAL);
             }
         };
 
@@ -1020,6 +1023,7 @@ class spell_monk_transcendence : public SpellScriptLoader
 
                 caster->CastSpell(spirit, 119051, true); // Transcendence: clone caster + mirror image data
                 spirit->CastSpell(spirit, 119053, true); // Transcendence: spirit visual
+                spirit->SetAnimKitId(14977);             // floating meditation pose (AnimKit of Zen Meditation's visual, #238)
                 spirit->StopMoving();
                 spirit->GetMotionMaster()->Clear();
                 spirit->SetControlled(true, UNIT_STATE_ROOT);
@@ -3035,6 +3039,39 @@ public:
 	}
 };
 
+// 116670 - Vivify
+// The spell_target_filter rows for 116670 keep players only, sort them by distance from the target and cut the list
+// to 3, or 4 while the caster has Lunar Glide 217153. The legendary gives that extra target only during Uplifting
+// Trance 197206. The filter runs after this hook, so without Trance cut the list to the base 3 here the same way.
+class spell_monk_vivify : public SpellScript
+{
+    PrepareSpellScript(spell_monk_vivify);
+
+    enum
+    {
+        SPELL_MONK_LUNAR_GLIDE          = 217153,
+        SPELL_MONK_UPLIFTING_TRANCE     = 197206
+    };
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetExplTargetUnit();
+        if (!caster || !target || !caster->HasAura(SPELL_MONK_LUNAR_GLIDE) || caster->HasAura(SPELL_MONK_UPLIFTING_TRANCE))
+            return;
+
+        targets.remove_if(Trinity::UnitTypeCheck(false, 1 << TYPEID_PLAYER));
+        targets.sort(Trinity::UnitSortDistance(true, target));
+        if (targets.size() > 3) // base count of the filter row
+            targets.resize(3);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_monk_vivify::FilterTargets, EFFECT_1, TARGET_UNIT_DEST_AREA_ALLY);
+    }
+};
+
 void AddSC_monk_spell_scripts()
 {
     new spell_monk_clone_cast();
@@ -3094,5 +3131,6 @@ void AddSC_monk_spell_scripts()
     RegisterAuraScript(spell_monk_tigereye_brew);
     RegisterSpellScript(spell_monk_breath_of_fire);
     RegisterAuraScript(spell_monk_t20_brew_2p);
+    RegisterSpellScript(spell_monk_vivify);
 	new spell_monk_fixate();
 }

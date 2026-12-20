@@ -41,7 +41,12 @@ GossipMenu::~GossipMenu()
 
 void GossipMenu::AddMenuItem(int32 menuItemId, GossipOptionNpc optionNpc, std::string const& message, uint32 sender, uint32 action, std::string const& boxMessage, uint32 boxMoney, bool coded /*= false*/)
 {
-    ASSERT(_menuItems.size() <= GOSSIP_MAX_MENU_ITEMS);
+    // A script that adds too many lines must not take the realm down (the rates NPC did at x100): drop the extra lines.
+    if (_menuItems.size() >= GOSSIP_MAX_MENU_ITEMS)
+    {
+        TC_LOG_ERROR("misc", "GossipMenu::AddMenuItem: menu %u is full (%u lines), line dropped: %s", _menuId, uint32(GOSSIP_MAX_MENU_ITEMS), message.c_str());
+        return;
+    }
 
     // Find a free new id - script case
     if (menuItemId == -1)
