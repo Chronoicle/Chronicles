@@ -4256,7 +4256,7 @@ void Player::EnablePvpRules(bool recalcItems /*= true*/)
         return;
     }
 
-    if (recalcItems)
+    if (recalcItems && getLevel() == 110) // below 110 the rules never count as on (HasPvpRulesEnabled), so nothing would turn the scale off again
         SetPvpItemScale(true);
 
     AddAura(SPELL_PVP_RULES_ENABLED, this);
