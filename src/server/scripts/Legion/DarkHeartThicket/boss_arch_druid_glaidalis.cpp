@@ -203,7 +203,7 @@ struct boss_arch_druid_glaidalis : public BossAI
                     if (urand(0, 1) == 1) 
                         Talk(SAY_GREIEVOUS);
                     DoCast(SPELL_GRIEVOUS_LEAP);
-                    events.RescheduleEvent(EVENT_GRIEVOUS_LEAP, 16000);
+                    events.RescheduleEvent(EVENT_GRIEVOUS_LEAP, 14000);
                     break;
                 case EVENT_PRIMAL_RAMPAGE:                        
                     if (urand(0, 1) == 1) 
