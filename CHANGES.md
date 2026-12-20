@@ -2,8 +2,17 @@
 
 Format: `date — who — what — status — undo`. Core code changes are also git commits in `~/LegionCore`.
 
+## 2026-12-20
+
+- Claude (Christian's lead session) - launcher manifest 05:13 UTC (owner OK): base builds `3b0517b5...` and `363cbcdc...` accepted, blobs `e5355c96...` and `18f66699...` added (#339). Confirmed by the player. Undo: `cp -p /srv/chronicles-cdn/launcher/manifest_before_oldbase_20261220.json /srv/chronicles-cdn/launcher/manifest.json` on the VPS.
+- Claude (Christian's lead session) - restart 03:58 UTC (owner "restart now", 3 online): `ce0d016`. Jarvis gossip crash #337 (PR #338, review waived by the owner; confirmed in game), Path of Flame #282 (confirmed), aura 270 per caster #329, SQL `fix_282_path_of_flame.sql`, `fix_219_warglaives_object_name.sql`. Backup `chronicles-20261220T0357Z.sql.gz`. Undo: `worldserver.bak-ce0d016-20261220-0358` (has the Jarvis crash) plus `undo_282_...`, `undo_219_...`.
+- Claude (Christian's lead session) - restart 03:23 UTC (owner "restart now", 1 online): `main` at 2338106. #240, #241, #323, #324, #275, #276, #283 (SQL `fix_283_lunar_glide_vivify.sql`), #284, #305. Backup `chronicles-20261220T0322Z.sql.gz`. Not tested in game. Undo: `worldserver.bak-2338106-20261220-0323`.
+
 ## 2026-12-19 (new realm: homelab VM behind the Gigahost gateway)
 
+- Claude (Christian's lead session) - restart 23:06 UTC (owner OK): `main` at 8b1805c. Tyrannical 30 percent and tooltip row (#302), The Everbloom keystone code (#293). Not tested in game. Undo: `worldserver.bak-pre8b1805c-20261219-2306`.
+- Claude (Christian's lead session) - SQL 21:41 UTC: #300 Normal-difficulty health rows (516). Undo: see the Live comment on #300.
+- Claude (Christian's lead session) - SQL 20:30 UTC and restart 20:31 (owner "apply all of it, restart now"): #255 Shadowmoon keystone data, #266 Hunter's Advantage, #246 stack sizes (663 items) and artifact ranks, #298 HealthScalingExpansion 6 on 4,932 Legion creatures. Backup `chronicles-20261219T2029Z.sql.gz`. Undo files in `sql/custom`.
 - Claude (Christian's lead session, Orca team) - restart 18:33 UTC (owner "restart now", 1 player online): `main` at 7ae1118. Keystone crash guard and random-pool rule (#252), Shadowmoon Burial Grounds keystone code (#252), fixes #257 #258 #259 #261 #262 #263 #264 #267 #268 #269 #270 #271, experience rates x100 (#247, config). Not tested in game at deploy time. No changelog post (no Discord bot). Undo: `/opt/chronicles/bin/worldserver.bak-pre7ae1118-20261219-1830`; rates: `worldserver.conf.bak-rates247-20261219-1645`.
 
 ## 2026-11-03 (Oslo)
