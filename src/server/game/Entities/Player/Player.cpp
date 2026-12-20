@@ -4256,10 +4256,13 @@ void Player::EnablePvpRules(bool recalcItems /*= true*/)
         return;
     }
 
-    if (recalcItems && getLevel() == 110) // below 110 the rules never count as on (HasPvpRulesEnabled), so nothing would turn the scale off again
-        SetPvpItemScale(true);
-
     AddAura(SPELL_PVP_RULES_ENABLED, this);
+
+    // The item scale is only on while the rules aura is: losing that aura is what turns it off again (HandleAuraPvpTalents).
+    // Not below 110 (the rules do not count as on there), not for a ghost (the aura does not apply) and not with
+    // always-on PvP talents (DisablePvpRules never ends those).
+    if (recalcItems && getLevel() == 110 && HasAura(SPELL_PVP_RULES_ENABLED) && !sWorld->getBoolConfig(CONFIG_PLAYER_ALLOW_PVP_TALENTS_ALL_THE_TIME))
+        SetPvpItemScale(true);
 
     if (!HasSpell(195710))
         CastSpell(this, 208682, true); //Learn Gladiator's Medallion
