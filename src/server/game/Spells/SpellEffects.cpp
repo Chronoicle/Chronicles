@@ -5144,6 +5144,11 @@ void Spell::EffectInterruptCast(SpellEffIndex effIndex)
                 unitTarget->InterruptSpell(CurrentSpellTypes(i), false);
                 unitTarget->SendLossOfControl(m_caster, m_spellInfo->Id, m_spellInfo->GetDuration(m_diffMode), m_spellInfo->GetDuration(m_diffMode), m_spellInfo->GetEffectMechanic(effIndex), curSpellInfo->GetSchoolMask(), LOC_SCHOOL_INTERRUPT, true);
 
+                // Interrupting an ally (Mythic+ Quaking 240448) is no hostile hit:
+                // it must not fire the caster's interrupt or harmful-hit procs (#284).
+                if (m_caster->IsFriendlyTo(unitTarget))
+                    continue;
+
                 DamageInfo dmgInfoProc = DamageInfo(m_caster, unitTarget, 0, m_spellInfo, SpellSchoolMask(m_spellInfo->GetMisc(m_diffMode)->MiscData.SchoolMask), SPELL_DIRECT_DAMAGE, 0);
                 m_caster->ProcDamageAndSpell(unitTarget, PROC_FLAG_DONE_SPELL_MAGIC_DMG_CLASS_NEG, PROC_FLAG_TAKEN_SPELL_MAGIC_DMG_CLASS_NEG, (PROC_EX_INTERRUPT | PROC_EX_NORMAL_HIT), &dmgInfoProc, BASE_ATTACK, m_spellInfo, nullptr, nullptr, this);
             }
