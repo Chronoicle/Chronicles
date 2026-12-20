@@ -2787,7 +2787,6 @@ bool Aura::CanStackWith(Aura const* existingAura) const
                     return true;
                 case SPELL_AURA_ENABLE_BOSS1_UNIT_FRAME:
                 case SPELL_AURA_MOD_DAMAGE_FROM_CASTER:                // Vendetta-like auras
-                case SPELL_AURA_INCREASE_SCHOOL_DAMAGE_TAKEN:          // only counts for its caster (Unit.cpp), e.g. Contagion 233494 (#277)
                 case SPELL_AURA_BYPASS_ARMOR_FOR_CASTER:               // Find Weakness-like auras
                 case SPELL_AURA_RANGED_ATTACK_POWER_ATTACKER_BONUS:    // Hunter's Mark-like auras
                 case SPELL_AURA_SHARE_DAMAGE_PCT:
