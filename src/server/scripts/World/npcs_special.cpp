@@ -150,6 +150,19 @@ public:
             me->SetReactState(REACT_HELPER);
         }
 
+        // The spirits were summoned with their template model (11686 is invisible) and nothing gave them the
+        // monk's look or tint (#239). Clone the monk onto them like the Transcendence spirit (#232), then add
+        // the tint: 138081 has the flame models, 138083 the earth models. Stats (138130) are left for a
+        // separate change, because nothing calls RecalcStats yet.
+        void IsSummonedBy(Unit* summoner) override
+        {
+            if (entryId != 69791 && entryId != 69792)
+                return;
+
+            summoner->CastSpell(me, 119051, true);                          // clone caster + mirror image data
+            me->CastSpell(me, entryId == 69791 ? 138081 : 138083, true);    // Fire / Earth spirit tint
+        }
+
         void RecalcDamage()
         {
             if (Player* plr = owner->ToPlayer())
