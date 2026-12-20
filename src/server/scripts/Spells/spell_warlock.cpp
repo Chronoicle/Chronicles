@@ -252,6 +252,33 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
         {
             PrepareAuraScript(spell_warl_unstable_affliction_AuraScript);
 
+            // Contagion (196105): debuff 233494 lasts exactly as long as the caster's longest Unstable Affliction on the target (#277).
+            // The T21 2-piece extension (spell_trigger option 22) changes a UA without these hooks: Unit.cpp syncs Contagion there.
+            void UpdateContagion(Unit* target, bool removing)
+            {
+                ObjectGuid casterGUID = GetCasterGUID();
+                int32 duration = 0;
+                for (uint32 id : {233490, 233496, 233497, 233498, 233499})
+                    if (Aura* ua = target->GetAura(id, casterGUID))
+                        if (!(removing && ua == GetAura()))
+                            duration = std::max(duration, ua->GetDuration());
+
+                if (!duration)
+                {
+                    target->RemoveAurasDueToSpell(233494, casterGUID);
+                    return;
+                }
+
+                if (Aura* contagion = target->GetAura(233494, casterGUID))
+                {
+                    contagion->SetMaxDuration(duration);
+                    contagion->SetDuration(duration);
+                }
+                else if (Unit* caster = GetCaster())
+                    if (caster->HasAura(196105))
+                        caster->AddAura(233494, target, nullptr, 0, duration, duration);
+            }
+
             void HandleDispel(DispelInfo* dispelInfo)
             {
                 Unit* caster = GetCaster();
@@ -289,13 +316,21 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
 
                 if (AuraEffect* eff = caster->GetAuraEffect(208821, EFFECT_0))
                     eff->SetAmount(1);
+
+                if (mode & AURA_EFFECT_HANDLE_REAL)
+                    UpdateContagion(target, false);
             }
 
             void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
             {
                 Unit* caster = GetCaster();
                 Unit* target = GetTarget();
-                if (!caster || !target)
+                if (!target)
+                    return;
+
+                UpdateContagion(target, true);
+
+                if (!caster)
                     return;
 
                 if (AuraEffect* eff = caster->GetAuraEffect(208821, EFFECT_0))
@@ -314,8 +349,9 @@ class spell_warl_unstable_affliction : public SpellScriptLoader
                     }
                 }
 
-                AuraEffect* aurEff = caster->GetAuraEffect(199257, EFFECT_0); // Fatal Echoes
-                if (!aurEff || !roll_chance_i(aurEff->GetAmount()))
+                // Fatal Echoes: only when the UA expires, not on dispel or death, as its tooltip says (#277)
+                AuraEffect* aurEff = caster->GetAuraEffect(199257, EFFECT_0);
+                if (!aurEff || GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE || !roll_chance_i(aurEff->GetAmount()))
                     return;
 
                 caster->CastSpell(target, GetSpellInfo()->Id, true);
