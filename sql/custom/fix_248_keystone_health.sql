@@ -25,8 +25,8 @@ UPDATE creature_difficulty_stat SET HealthModifier = 111.7884 WHERE entry = 9820
 -- 96512 Archdruid Glaidalis: 1500.1M key 33 and 1363.7M key 32, Fortified (avendk cJkoc3FPssE, Q5NY1E8VWw0, 2026, 7 readings) -> 71.05M
 UPDATE creature_difficulty_stat SET HealthModifier = 79.8502 WHERE entry = 96512 AND difficulty IN (8, 23) AND ABS(HealthModifier - 99.815) < 0.0001;
 -- 101679 Dreadsoul Poisoner: 240.4M key 33 and 218.5M key 32, Fortified (same videos, 2 readings) -> 9.487M
-UPDATE creature_difficulty_stat SET HealthModifier = 10.6626 WHERE entry = 101679 AND difficulty IN (8, 23) AND ABS(HealthModifier - 13.32) < 0.0001;
+UPDATE creature_difficulty_stat SET HealthModifier = 11.4107 WHERE entry = 101679 AND difficulty IN (8, 23) AND ABS(HealthModifier - 13.32) < 0.0001;
 -- 99366 Taintheart Summoner: 288.4M key 33, Fortified (avendk cJkoc3FPssE, 2026, 2 readings) -> 11.38M
-UPDATE creature_difficulty_stat SET HealthModifier = 12.7929 WHERE entry = 99366 AND difficulty IN (8, 23) AND ABS(HealthModifier - 15.988) < 0.0001;
+UPDATE creature_difficulty_stat SET HealthModifier = 13.6875 WHERE entry = 99366 AND difficulty IN (8, 23) AND ABS(HealthModifier - 15.988) < 0.0001;
 
 COMMIT;
