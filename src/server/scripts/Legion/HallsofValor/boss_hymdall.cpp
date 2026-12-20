@@ -175,7 +175,7 @@ public:
                     case EVENT_BLOODLETTING_SWEEP:
                         DoCastVictim(SPELL_BLOODLETTING_SWEEP, true);
                         Talk(SAY_BLOODLETTING);
-                        events.RescheduleEvent(EVENT_BLOODLETTING_SWEEP, 26000);
+                        events.RescheduleEvent(EVENT_BLOODLETTING_SWEEP, 17000);
                         break;
                 }
             }
