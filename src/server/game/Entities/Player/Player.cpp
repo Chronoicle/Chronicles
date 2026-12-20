@@ -4261,7 +4261,7 @@ void Player::EnablePvpRules(bool recalcItems /*= true*/)
         for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
             if (auto item = m_items[i])
                 if (auto pvpItem = sPvpItemStore.LookupEntry(item->GetEntry()))
-                    item->SetScaleIlvl(pvpItem->ItemLevelDelta);
+                    SetEquippedItemScaleIlvl(item, i, pvpItem->ItemLevelDelta);
     }
 
     AddAura(SPELL_PVP_RULES_ENABLED, this);
@@ -4318,13 +4318,36 @@ void Player::DisablePvpRules(bool recalcItems /*= true*/, bool checkZone/* = tru
             {
                 for (auto i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
                     if (auto item = m_items[i])
-                        item->SetScaleIlvl(0);
+                        SetEquippedItemScaleIlvl(item, i, 0);
             }
         }
 
     }
     else if (auto aura = GetAura(SPELL_PVP_RULES_ENABLED))
         aura->SetDuration(aura->GetSpellInfo()->GetMaxDuration());
+}
+
+// The item's stats depend on its scale (Item::GetItemLevel), so the bonuses applied at the old scale must be removed
+// before the scale changes and applied again after, or removing them later subtracts other amounts than were added (#278).
+// Only bonuses that are applied now are touched: broken, tournament or not yet equipped items keep their state.
+void Player::SetEquippedItemScaleIlvl(Item* item, uint8 slot, uint32 ilvl)
+{
+    if (item->GetScaleIlvl() == ilvl)
+        return;
+
+    bool applied = item->GetModsApplied();
+    uint64 health = GetHealth(); // removing the stamina clamps health to the lower maximum: give it back afterwards
+    if (applied)
+        _ApplyItemBonuses(item, slot, false);
+
+    item->SetScaleIlvl(ilvl);
+
+    if (applied)
+    {
+        _ApplyItemBonuses(item, slot, true);
+        if (IsAlive())
+            SetHealth(std::min(health, GetMaxHealth()));
+    }
 }
 
 bool Player::HasPvpRulesEnabled()
