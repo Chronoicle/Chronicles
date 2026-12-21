@@ -25,6 +25,7 @@
 #include "SpellScript.h"
 #include "SpellAuraEffects.h"
 #include "AreaTrigger.h"
+#include "AreaTriggerAI.h"
 
 enum DeathKnightSpells
 {
@@ -973,6 +974,44 @@ class spell_dk_defile : public SpellScriptLoader
         AuraScript* GetAuraScript() const override
         {
             return new spell_dk_defile_AuraScript();
+        }
+};
+
+// 6212 (areatrigger 1713 from 152280) - Defile (#356)
+// Tooltip: "Every 1 sec, if any enemies are standing in the Defile, it grows in size and increases your Mastery".
+// The areatrigger_actions rows could only grow it every tick (enemies or not) and gave 218100 only while the
+// Death Knight stood in it (target flag OWNER), so both run here once per tick when an enemy is inside.
+class at_dk_defile : public AreaTriggerScript
+{
+    public:
+        at_dk_defile() : AreaTriggerScript("at_dk_defile") { }
+
+        struct at_dk_defileAI : AreaTriggerAI
+        {
+            at_dk_defileAI(AreaTrigger* areatrigger) : AreaTriggerAI(areatrigger) { }
+
+            void ActionOnUpdate(GuidList& affectedPlayers) override
+            {
+                Unit* caster = at->GetCaster();
+                if (!caster)
+                    return;
+
+                for (ObjectGuid const& guid : affectedPlayers)
+                {
+                    Unit* unit = ObjectAccessor::GetUnit(*at, guid);
+                    if (!unit || unit->isTotem() || !caster->IsValidAttackTarget(unit))
+                        continue;
+
+                    caster->CastSpell(caster, SPELL_DK_DEFILE_MASTERY, true);
+                    at->SetSphereScale(0.05f, at->GetAreaTriggerInfo().updateDelay, false, 0.0f, 0.0f); // was action 8
+                    return;
+                }
+            }
+        };
+
+        AreaTriggerAI* GetAI(AreaTrigger* areatrigger) const override
+        {
+            return new at_dk_defileAI(areatrigger);
         }
 };
 
@@ -2605,6 +2644,7 @@ void AddSC_deathknight_spell_scripts()
     new spell_dk_gorefiends_grasp();
     new spell_dk_corpse_explosion();
     new spell_dk_defile();
+    new at_dk_defile();
     new spell_dk_breath_of_sindragosa();
     new spell_dk_change_duration();
     new spell_dk_will_of_the_necropolis();
