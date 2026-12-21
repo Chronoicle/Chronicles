@@ -37,7 +37,9 @@ Read-only audit by the team on a copy of the live world DB (`Documents\Codex\sta
 
 Second batch (#367 to #371, PRs #372 to #376) went live 2026-12-21 22:35 UTC.
 
-Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
+Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
+
+Shaman hall scenario 1038 (#381): the audit's F1 is wrong, `event_scripts` 46556/46564/46568 already send criterion 46579. The real trap is using a helper before talking to Nobundo; fix SQL in `sql/custom/fix_381_shaman_intro_early_click.sql`, not applied, untested in game. When checking who sends a scenario criterion, look in `event_scripts` (command 39) too.
 
 ## Open pull requests
 
