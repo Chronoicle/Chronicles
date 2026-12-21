@@ -2,6 +2,10 @@
 
 Format: `date — who — what — status — undo`. Core code changes are also git commits in `~/LegionCore`.
 
+## 2026-12-21
+
+- Claude (Christian's lead session) - SQL + restart 15:54 UTC (owner "restart now", 3 online): `fix_347_dk_spell_area_end_status.sql` (#347, PR #348): 5 DK start `spell_area` rows quest_end_status 32 -> 11 (Scarlet Crusade Disguise 53081, Chapter III phase 53107 with the Lich King and the 12779 mobs, Chapter V phase 58354 with Darion). Binary unchanged (19663e5, sha256 c5bffc7e9af949c8...). Backup `chronicles-20261221T1553Z.sql.gz`. Not tested in game. Undo: `undo_347_dk_spell_area_end_status.sql` + restart.
+
 ## 2026-12-20
 
 - Claude (Christian's lead session) - launcher 3da45f46 published 18:55 UTC (owner "Publish the launcher"): new window layout in a Legion look (#343, PR #344), only `ui.html` changed. Tested: test build and self-update from 47400d95 in the lab client. Undo on the VPS: `cp -p /srv/chronicles-cdn/launcher/Launcher_prev_before_rework.exe /srv/chronicles-cdn/launcher/Launcher.exe && cp -p /srv/chronicles-cdn/launcher/manifest_before_rework.json /srv/chronicles-cdn/launcher/manifest.json` (launchers go back when the md5 changes).

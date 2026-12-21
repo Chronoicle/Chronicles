@@ -30,7 +30,7 @@ Confirmed in game by the owner: #282, #337, #339. Almost everything else is labe
 
 ## Starting-zone and Legion quest audit (2026-12-21)
 
-Read-only audit by the team on a copy of the live world DB (`Documents\Codex\startzones-20261221\world.sqlite`, from the 05:20 UTC backup): every starting zone, DK and DH, class quests, allied races, Legion class halls and artifacts, zone storylines, dungeon, raid and world quest unlocks. Reports land in that folder, with a GPT review. First result, reported by the owner in game: #347, three DK `spell_area` rows with `quest_end_status = 32` (FAILED only) so Scarlet Crusade Disguise 53081 never applies; fix `sql/custom/fix_347_dk_spell_area_end_status.sql` (+ undo), not applied.
+Read-only audit by the team on a copy of the live world DB (`Documents\Codex\startzones-20261221\world.sqlite`, from the 05:20 UTC backup): every starting zone, DK and DH, class quests, allied races, Legion class halls and artifacts, zone storylines, dungeon, raid and world quest unlocks. Reports land in that folder, with a GPT review. First result, reported by the owner in game: #347, three DK `spell_area` rows with `quest_end_status = 32` (FAILED only) so Scarlet Crusade Disguise 53081 never applies; fix `sql/custom/fix_347_dk_spell_area_end_status.sql` (+ undo) applied 2026-12-21 15:54 UTC with a restart, not tested in game. Open DK start bugs from the owner: #349 (Death's Challenge initiates: speed, stuck at 1 HP), #350 (Lich King position; retest first, he was hidden by 53107), #351 (Frostbrood Vanquisher does not fly); members dkfix and dkdragon are writing fixes.
 
 ## Open pull requests
 
