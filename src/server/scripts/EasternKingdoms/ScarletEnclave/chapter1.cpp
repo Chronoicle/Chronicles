@@ -384,6 +384,13 @@ public:
 
         bool IsBusy() const { return step != STEP_IDLE; }
 
+        // the challenger or a unit the challenger controls (pet, guardian)
+        bool IsDuelTarget(Unit const* unit) const
+        {
+            Unit* owner = unit ? unit->GetCharmerOrOwnerOrSelf() : nullptr;
+            return owner && owner->GetGUID() == challengerGUID;
+        }
+
         static bool IsValidChallenger(Creature* initiate, Player* player)
         {
             return player && player->IsInWorld() && player->IsAlive() && player->GetMap() == initiate->GetMap()
@@ -410,7 +417,9 @@ public:
 
         bool StartDuel(Player* player)
         {
-            if (IsBusy() || me->isInCombat() || !me->IsFullHealth() || player->isInCombat() || !IsValidChallenger(me, player))
+            // the gossip flag is off from acceptance until the initiate is home again (a menu opened earlier can still select)
+            if (IsBusy() || me->isInCombat() || me->IsInEvadeMode() || !me->HasFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP)
+                || !me->IsFullHealth() || player->isInCombat() || !IsValidChallenger(me, player))
                 return false;
 
             challengerGUID = player->GetGUID();
@@ -424,8 +433,7 @@ public:
 
         void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
         {
-            Unit* owner = attacker ? attacker->GetCharmerOrOwnerOrSelf() : nullptr;
-            if (step != STEP_FIGHT || yielded || !owner || owner->GetGUID() != challengerGUID)
+            if (step != STEP_FIGHT || yielded || !IsDuelTarget(attacker))
             {
                 damage = 0;     // nobody else takes part in the duel
                 return;
@@ -434,13 +442,29 @@ public:
             if (damage < me->GetHealth())
                 return;
 
+            // the duel ends here either way; it is a win only if the challenger has not already lost
+            // (below 10 %, or dead / gone before UpdateAI saw it, e.g. a pet or a periodic hit landing after the initiate's swing)
             damage = 0;
             yielded = true;
-            if (Player* challenger = ObjectAccessor::GetPlayer(*me, challengerGUID))
-            {
+            Player* challenger = ObjectAccessor::GetPlayer(*me, challengerGUID);
+            if (!challenger)
+                return;
+            if (IsValidChallenger(me, challenger) && !challenger->HealthBelowPct(10))
                 challenger->KilledMonsterCredit(NPC_DEATH_CHALLENGE_CREDIT);
-                challenger->AttackStop();
-            }
+            challenger->AttackStop();
+        }
+
+        // during the fight the initiate only attacks the challenger and the units they control (no taunts from others)
+        bool CanAIAttack(Unit const* target) const override
+        {
+            return step != STEP_FIGHT || IsDuelTarget(target);
+        }
+
+        void AttackStart(Unit* who) override
+        {
+            if (step == STEP_FIGHT && !IsDuelTarget(who))
+                return;
+            ScriptedAI::AttackStart(who);
         }
 
         void DamageDealt(Unit* victim, uint32& damage, DamageEffectType /*damageType*/) override
@@ -498,6 +522,13 @@ public:
 
             if (!UpdateVictim())
                 return;
+
+            if (!IsDuelTarget(me->getVictim()))
+            {
+                me->AttackStop();
+                ScriptedAI::AttackStart(challenger);
+                return;
+            }
 
             DoMeleeAttackIfReady();
         }
