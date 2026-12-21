@@ -43,6 +43,7 @@ Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 
 
 | PR | What | State |
 |---|---|---|
+| #66 (draft PR, branch `claude/project-thread-bsrjbd`) | Ashbringer scenario: quest 42811 can be turned in (`fix_66_ashbringer_turn_in.sql`, not applied) | Draft, needs the owner's OK and a restart |
 | #297 (draft) | Tool: apply a character snapshot | Draft |
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
 | #242 | Companion: read-only creature lookup | Open |
