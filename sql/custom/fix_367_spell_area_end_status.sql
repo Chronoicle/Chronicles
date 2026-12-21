@@ -11,11 +11,6 @@ UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=72157 AND `area`=472
 UPDATE `spell_area` SET `quest_end_status`=9 WHERE `spell`=72676 AND `area`=4720 AND `quest_start`=24929 AND `quest_end`=24958 AND `quest_end_status`=66;
 UPDATE `spell_area` SET `quest_end_status`=9 WHERE `spell`=73065 AND `area`=4720 AND `quest_start`=24958 AND `quest_end`=25184 AND `quest_end_status`=66;
 UPDATE `spell_area` SET `quest_end_status`=1 WHERE `spell`=73756 AND `area`=4720 AND `quest_start`=25184 AND `quest_end`=25265 AND `quest_end_status`=74;
-UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=53081 AND `area`=4359 AND `quest_start`=12755 AND `quest_end`=12756 AND `quest_end_status`=32;
-UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=53081 AND `area`=4360 AND `quest_start`=12755 AND `quest_end`=12756 AND `quest_end_status`=32;
-UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=53107 AND `area`=4298 AND `quest_start`=12757 AND `quest_end`=12779 AND `quest_end_status`=32;
-UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=58354 AND `area`=4281 AND `quest_start`=13165 AND `quest_end`=13189 AND `quest_end_status`=32;
-UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=58354 AND `area`=4281 AND `quest_start`=13165 AND `quest_end`=13188 AND `quest_end_status`=32;
 UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=100044 AND `area`=4756 AND `quest_start`=14078 AND `quest_end`=14091 AND `quest_end_status`=66;
 UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=66987 AND `area`=4720 AND `quest_start`=24897 AND `quest_end`=24925 AND `quest_end_status`=74;
 UPDATE `spell_area` SET `quest_end_status`=11 WHERE `spell`=69010 AND `area`=4720 AND `quest_start`=14126 AND `quest_end`=14239 AND `quest_end_status`=74;
