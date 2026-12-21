@@ -110,3 +110,14 @@ The full routine is the skill `.claude/skills/deploy/SKILL.md`. In short:
 - Client content (custom models, client table rows) is packed with `caspatch` (Go; source in the owner's `Tools\caspatch`, toolkit zip for friends). Proven end to end on 2026-12-18 with the custom model "Aster" (`.morph 83275`). Never run its `add`, `publish` or `exe` commands on a play client; use the lab copy `E:\Chronicles-Lab\Client`.
 - Reserved IDs for custom content: files 1900001 and up, CreatureModelData 10739 and up, CreatureDisplayInfo 83275 and up. Note that uwow's own client uses some of the same CreatureModelData IDs.
 - The full client is not hosted (the VPS disk is too small).
+
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, use the graph before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. For a precise structural lookup, run a terse `file:line` command — `graphify def NAME`, `graphify callers NAME` / `graphify callees NAME` (add `--depth 3` for callers of callers), `graphify chain FROM TO`, `graphify importers FILE`, `graphify tests NAME`, or `graphify outline FILE`; `callers` already cross-checks with rg, so do not grep again to confirm. Use `graphify query "<question>"` for a broad question about how a feature spans files. Read raw files only for the lines these commands point to. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
