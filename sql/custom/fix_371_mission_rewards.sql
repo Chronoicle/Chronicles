@@ -31,3 +31,8 @@ SELECT v.`MissionID`, 0, v.`ItemID`, 1, 0, 0, 0, 0, v.`Icon` FROM (
 ) v
 WHERE NOT EXISTS (SELECT 1 FROM `mission_reward` r WHERE r.`MissionID` = v.`MissionID` AND r.`RewardItemID` = v.`ItemID`);
 -- Expected: 32 rows inserted on the first run, 0 on a second run.
+
+-- 3. Nighthold mission 1313 gives 140472 Ancient Nightborne Tome (Wowhead mission=1313; ItemSparse StartQuestID 43917),
+--    not 140179 (starts no quest). Unknown = 140472 IconFileDataID.
+UPDATE `mission_reward` SET `RewardItemID` = 140472, `Unknown` = 442732 WHERE `MissionID` = 1313 AND `RewardItemID` = 140179;
+-- Expected: 1 row changed on the first run, 0 on a second run.

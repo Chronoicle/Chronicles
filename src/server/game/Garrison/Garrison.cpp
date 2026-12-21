@@ -1628,8 +1628,24 @@ void Garrison::GenerateRandomMission(uint16 count /*=0*/)
                 if (mission->MaxFollowers > _followers[i].size())
                     continue;
 
-                if (!ConditionMgr::IsPlayerMeetingCondition(_owner, mission->PlayerConditionID))
+                ///< Raid missions (type 76) give raid quest start items. The Emerald Nightmare and Nighthold ones carry
+                ///< PlayerCondition 5793 (level 999 in the 7.3.5 client data, never met): skip only that condition and
+                ///< offer every raid mission once MaxFollowers active champions reach the mission item level (#371).
+                bool raidMission = mission->GarrMissionTypeID == GarrisonConst::Mission::CH_TreasureRaid;
+                if (!(raidMission && mission->PlayerConditionID == 5793) && !ConditionMgr::IsPlayerMeetingCondition(_owner, mission->PlayerConditionID))
                     continue;
+
+                if (raidMission)
+                {
+                    uint32 readyChampions = 0;
+                    for (auto const& f : _followers[i])
+                        if (!(f.second.PacketInfo.FollowerStatus & (GarrisonConst::GarrisonFollowerFlags::FOLLOWER_STATUS_TROOP | GarrisonConst::GarrisonFollowerFlags::FOLLOWER_STATUS_INACTIVE))
+                            && (f.second.PacketInfo.ItemLevelWeapon + f.second.PacketInfo.ItemLevelArmor) / 2 >= uint32(mission->TargetItemLevel))
+                            ++readyChampions;
+
+                    if (readyChampions < mission->MaxFollowers)
+                        continue;
+                }
 
                 if (mission->MaxFollowers > GarrisonConst::Globals::MaxFollowerPerMission)
                     continue;
