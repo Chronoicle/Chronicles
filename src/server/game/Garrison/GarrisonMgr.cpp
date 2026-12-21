@@ -1262,10 +1262,8 @@ uint32 GarrShipment::selectShipment(Player* p) const
     return ShipmentID;
 }
 
-uint32 GarrisonMgr::getMissionAtQuestTake(uint32 quest) const
+std::vector<uint32> const* GarrisonMgr::GetMissionChainHeadsAtQuestTake(uint32 quest) const
 {
-    auto const& itr = _quest_mission_link_store.find(quest);
-    if (itr == _quest_mission_link_store.end())
-        return 0;
-    return itr->second;
+    auto itr = _quest_mission_link_store.find(quest);
+    return itr == _quest_mission_link_store.end() ? nullptr : &itr->second;
 }
