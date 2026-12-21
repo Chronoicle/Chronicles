@@ -128,6 +128,24 @@ void ContributionMgr::Contribute(Player* player, uint8 contributuinID)
 {
     //@TODO correct packet to usage ContributionResult
 
+    // The client sends the Contribution ID (1 Mage Tower, 3 Command Center, 4 Nether Disruptor), which equals the
+    // ManagedWorldState ID. Its ManagedWorldStateInput row names the hidden turn-in quest (46277 / 46735 / 46736):
+    // repeatable, autocomplete, takes the 100 war supplies through its currency objective and gives its rewards.
+    uint32 rewardQuest = 0;
+    for (auto v : sManagedWorldStateInputStore)
+        if (v->ManagedWorldStateID == contributuinID)
+            rewardQuest = v->QuestID;
+
+    Quest const* quest = rewardQuest ? sQuestDataStore->GetQuestTemplate(rewardQuest) : nullptr;
+    uint32 tracker = GetPersonalTracker(contributuinID);
+    if (!quest || !tracker || !player->CanTakeQuest(quest, false))
+    {
+        WorldPackets::Misc::DisplayGameError display;
+        display.Error = UIErrors::ERR_CANT_DO_THAT_RIGHT_NOW;
+        player->SendDirectMessage(display.Write());
+        return;
+    }
+
     if (!player->HasCurrency(CURRENCY_TYPE_LEGIONFALL_WAR_SUPPLIES, 100))
     {
         WorldPackets::Misc::DisplayGameError display;
@@ -136,35 +154,9 @@ void ContributionMgr::Contribute(Player* player, uint8 contributuinID)
         return;
     }
 
-    uint32 rewardQuest = 0;
-    //for (auto v : sManagedWorldStateInputStore)
-    //    if (v->ContributionID == contributuinID)
-    //        rewardQuest = v->RewardQuest;
-
-    if (!rewardQuest)
-    {
-        WorldPackets::Misc::DisplayGameError display;
-        display.Error = UIErrors::ERR_CANT_DO_THAT_RIGHT_NOW;
-        player->SendDirectMessage(display.Write());
-        return;
-    }
-
-    auto quest = sQuestDataStore->GetQuestTemplate(rewardQuest);
-    if (!quest || player->CanAddQuest(quest, true))
-    {
-        WorldPackets::Misc::DisplayGameError display;
-        display.Error = UIErrors::ERR_CANT_DO_THAT_RIGHT_NOW;
-        player->SendDirectMessage(display.Write());
-        return;
-    }
-
-    player->ModifyCurrency(CURRENCY_TYPE_LEGIONFALL_WAR_SUPPLIES, -100, false, true);
-    player->ModifyCurrency(GetPersonalTracker(contributuinID), player->GetCurrency(GetPersonalTracker(contributuinID)) + 1, false, true);
-
-    player->AddQuest(quest, nullptr);
-
-    if (player->CanCompleteQuest(rewardQuest))
-        player->CompleteQuest(rewardQuest);
+    player->RewardQuest(quest, 0, nullptr, false);
+    // personal tracker: criteria tree 58065 of "Begin Construction" (46245) counts it
+    player->ModifyCurrency(tracker, 1, false, true);
 
     auto var1 = _contributionObjects[contributuinID].WorldStateVareables[1];
     sWorldStateMgr.SetWorldState(var1, 0, sWorldStateMgr.GetWorldStateValue(var1) + 1);
