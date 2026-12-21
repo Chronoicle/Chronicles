@@ -28,3 +28,6 @@ __pycache__/
 # Codex keeps its own copies of the project skills here
 .agents/*
 !.agents/teams/
+
+# graphify knowledge graph (local, rebuilt with graphify update .)
+graphify-out/
