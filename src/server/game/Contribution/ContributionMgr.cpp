@@ -163,33 +163,10 @@ void ContributionMgr::Contribute(Player* player, uint32 contributionID)
         return;
     }
 
-    // RewardQuest takes the supplies first and drops reward items that do not fit, so check bag space before:
-    // each item on its own (CanRewardQuest), then that no two reward items want the same slot.
+    // RewardQuest takes the supplies first and drops reward items that do not fit. CanRewardQuest checks the
+    // currency and stores all reward items into one ItemPosCountVec, so both items need their own slot.
     if (!player->CanRewardQuest(quest, 0, true))
         return;
-
-    std::set<uint16> usedSlots;
-    for (uint32 i = 0; i < QUEST_ITEM_COUNT; ++i)
-    {
-        if (!quest->RewardItemId[i])
-            continue;
-
-        ItemPosCountVec dest;
-        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, quest->RewardItemId[i], quest->RewardItemCount[i]) != EQUIP_ERR_OK)
-        {
-            player->SendEquipError(EQUIP_ERR_INV_FULL, nullptr, nullptr, quest->RewardItemId[i]);
-            return;
-        }
-
-        for (ItemPosCount const& pos : dest)
-        {
-            if (!usedSlots.insert(pos.pos).second)
-            {
-                player->SendEquipError(EQUIP_ERR_INV_FULL, nullptr, nullptr, quest->RewardItemId[i]);
-                return;
-            }
-        }
-    }
 
     player->RewardQuest(quest, 0, nullptr, false);
     // personal tracker: criteria tree 58065 of "Begin Construction" (46245) counts it
