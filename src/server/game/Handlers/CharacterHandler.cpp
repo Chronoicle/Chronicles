@@ -246,13 +246,14 @@ void WorldSession::HandleCharCreateOpcode(WorldPackets::Character::CreateChar& c
         return;
     }
 
-    //if (raceExpansionRequirement->AchievementId && !)
-    //{
-    //    TC_LOG_ERROR("entities.player.cheat", "Expansion %u account:[%d] tried to Create character without achievement %u race (%u)",
-    //        GetAccountExpansion(), GetAccountId(), raceExpansionRequirement->AchievementId, charCreate.CreateInfo->Race);
-    //    SendCharCreate(CHAR_CREATE_ALLIED_RACE_ACHIEVEMENT);
-    //    return;
-    //}
+    // allied races are earned with their account achievement (#352); the client hides them without it
+    if (raceExpansionRequirement->AchievementId && !HasAchievement(raceExpansionRequirement->AchievementId))
+    {
+        TC_LOG_ERROR("entities.player.cheat", "Expansion %u account:[%d] tried to Create character without achievement %u race (%u)",
+            GetAccountExpansion(), GetAccountId(), raceExpansionRequirement->AchievementId, charCreate.CreateInfo->Race);
+        SendCharCreate(CHAR_CREATE_ALLIED_RACE_ACHIEVEMENT);
+        return;
+    }
 
     // check name limitations
     ResponseCodes res = sCharacterDataStore->CheckPlayerName(charCreate.CreateInfo->Name, GetSessionDbcLocale(), true);
