@@ -50,6 +50,7 @@ Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 
 | #297 (draft) | Tool: apply a character snapshot | Draft |
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
 | #242 | Companion: read-only creature lookup | Open |
+| branch `gabriel/103-handshake-timeout` | #103 stuck loading screen: 5 s limit on the connection handshake (C++) | Open, not deployed. After the deploy, check that a stuck client reports the closed connection (see the pull request) |
 
 Branches without a pull request: `chronoicle/335-tormentorum`, `-335-ashgolm`, `-335-cordana` (Vault of the Wardens, not reviewed; Cordana's code and SQL go together), `chronoicle/334-object-names` (17 of 551 garbled object names), `chronoicle/252-wp6-everbloom-data`, `chronoicle/209-english-quest-texts` (owner: do not apply; #336 keeps the 200 rows).
 

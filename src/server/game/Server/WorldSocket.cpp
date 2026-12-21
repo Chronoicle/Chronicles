@@ -57,6 +57,9 @@ uint8 const WorldSocket::AuthCheckSeed[16] = { 0xC5, 0xC6, 0x98, 0x95, 0x76, 0x3
 uint8 const WorldSocket::SessionKeySeed[16] = { 0x58, 0xCB, 0xCF, 0x40, 0xFE, 0x2E, 0xCE, 0xA6, 0x5A, 0x90, 0xB8, 0x01, 0x68, 0x6C, 0x28, 0x0B };
 uint8 const WorldSocket::ContinuedSessionSeed[16] = { 0x16, 0xAD, 0x0C, 0xD4, 0x46, 0xF9, 0x4F, 0xB2, 0xEF, 0x7D, 0xEA, 0x2A, 0x17, 0x66, 0x4D, 0x2F };
 
+// A client answers the server's connection initializer within one round trip
+static constexpr Seconds InitializeTimeout(5);
+
 WorldSocket::WorldSocket(tcp::socket&& socket) : Socket(std::move(socket))
 {
     _type = CONNECTION_TYPE_REALM;
@@ -109,6 +112,7 @@ void WorldSocket::CheckIpCallback(PreparedQueryResult result)
     initializer.Write("\n", 1);
 
     QueuePacket(std::move(initializer));
+    _initializeDeadline = std::chrono::steady_clock::now() + InitializeTimeout;
 }
 
 void WorldSocket::InitializeHandler(boost::system::error_code const& error, std::size_t transferedBytes)
@@ -179,6 +183,7 @@ void WorldSocket::InitializeHandler(boost::system::error_code const& error, std:
                 return;
             }
 
+            _initializeDeadline = TimePoint();
             _packetBuffer.Reset();
             HandleSendAuthSession();
             AsyncRead();
@@ -224,6 +229,15 @@ bool WorldSocket::Update()
         return false;
 
     _queryProcessor.ProcessReadyCallbacks();
+
+    // Without a limit a client that never answers waits on its loading screen forever (#103). Closing the socket ends the
+    // wait: a client that reports it with CMSG_CONNECT_TO_FAILED gets a new connection from HandleConnectToFailed.
+    if (_initializeDeadline != TimePoint() && std::chrono::steady_clock::now() >= _initializeDeadline)
+    {
+        TC_LOG_ERROR("network", "WorldSocket::Update: no connection initializer from client %s:%u within " SZFMTD " s, closing",
+            GetRemoteIpAddress().to_string().c_str(), uint32(GetRemotePort()), std::size_t(InitializeTimeout.count()));
+        return false;
+    }
 
     return true;
 }
@@ -983,6 +997,9 @@ void WorldSocket::HandleConnectToFailed(WorldPackets::Auth::ConnectToFailed& con
 
     if (_worldSession)
     {
+        TC_LOG_ERROR("network", "WorldSocket::HandleConnectToFailed: account %u, serial %u, player loading %u",
+            _worldSession->GetAccountId(), uint32(connectToFailed.Serial), uint32(_worldSession->PlayerLoading()));
+
         if (_worldSession->PlayerLoading())
         {
             switch (connectToFailed.Serial)
