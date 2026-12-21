@@ -347,35 +347,25 @@ public:
 };
 
 /*######
-## npc_death_knight_initiate
+## npc_death_knight_initiate (Death's Challenge 12733, #349)
+## One challenger per duel, bound by GUID when the duel is accepted. Only that player and the units
+## they control can hurt the initiate; the challenger gets credit 29025 once when the initiate yields.
+## If the challenger is gone, dead, out of range, no longer on the quest or the fight drops, the initiate
+## evades: Reset restores the faction and the gossip comes back when it is home again.
 ######*/
 
-#define GOSSIP_ACCEPT_DUEL      "I challenge you, death knight!"
-
-enum eDuelEnums
+enum DeathKnightInitiate
 {
-    SAY_DUEL_A                  = -1609080,
-    SAY_DUEL_B                  = -1609081,
-    SAY_DUEL_C                  = -1609082,
-    SAY_DUEL_D                  = -1609083,
-    SAY_DUEL_E                  = -1609084,
-    SAY_DUEL_F                  = -1609085,
-    SAY_DUEL_G                  = -1609086,
-    SAY_DUEL_H                  = -1609087,
-    SAY_DUEL_I                  = -1609088,
-
-    SPELL_DUEL                  = 52996,
-    //SPELL_DUEL_TRIGGERED        = 52990,
-    SPELL_DUEL_VICTORY          = 52994,
-    SPELL_DUEL_FLAG             = 52991,
-
-    QUEST_DEATH_CHALLENGE       = 12733,
-    FACTION_HOSTILE             = 2068
-};
-
-int32 m_auiRandomSay[] =
-{
-    SAY_DUEL_A, SAY_DUEL_B, SAY_DUEL_C, SAY_DUEL_D, SAY_DUEL_E, SAY_DUEL_F, SAY_DUEL_G, SAY_DUEL_H, SAY_DUEL_I
+    QUEST_DEATH_CHALLENGE           = 12733,
+    NPC_DEATH_CHALLENGE_CREDIT      = 29025,
+    SPELL_DUEL_FLAG                 = 192125,   // the challenger casts it on self; it creates the flag object
+    FACTION_DUEL_HOSTILE            = 14,
+    SAY_DUEL_FIRST                  = 1,        // creature_text groups 1-6 (as the old SmartAI list 2840600)
+    SAY_DUEL_LAST                   = 6,
+    STEP_IDLE                       = 0,
+    STEP_ATTACK                     = SAY_DUEL_LAST + 1,
+    STEP_FIGHT                      = SAY_DUEL_LAST + 2,
+    DUEL_ENGAGE_GRACE               = 10000,    // time to reach the challenger before combat must have started
 };
 
 class npc_death_knight_initiate : public CreatureScript
@@ -383,154 +373,163 @@ class npc_death_knight_initiate : public CreatureScript
 public:
     npc_death_knight_initiate() : CreatureScript("npc_death_knight_initiate") { }
 
-    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 action)
+    struct npc_death_knight_initiateAI : public ScriptedAI
     {
-        player->PlayerTalkClass->ClearMenus();
-        if (action == GOSSIP_ACTION_INFO_DEF)
+        npc_death_knight_initiateAI(Creature* creature) : ScriptedAI(creature) { }
+
+        ObjectGuid challengerGUID;
+        uint32 step = STEP_IDLE;
+        uint32 timer = 0;
+        bool yielded = false;
+
+        bool IsBusy() const { return step != STEP_IDLE; }
+
+        static bool IsValidChallenger(Creature* initiate, Player* player)
         {
-            player->CLOSE_GOSSIP_MENU();
-
-            if (player->isInCombat() || creature->isInCombat())
-                return true;
-
-            if (npc_death_knight_initiateAI* pInitiateAI = CAST_AI(npc_death_knight_initiate::npc_death_knight_initiateAI, creature->AI()))
-            {
-                if (pInitiateAI->m_bIsDuelInProgress)
-                    return true;
-            }
-
-            creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_IMMUNE_TO_PC);
-            creature->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNK_15);
-
-            int32 uiSayId = rand()% (sizeof(m_auiRandomSay)/sizeof(int32));
-            DoScriptText(m_auiRandomSay[uiSayId], creature, player);
-
-            player->CastSpell(creature, SPELL_DUEL, false);
-            player->CastSpell(player, SPELL_DUEL_FLAG, true);
-        }
-        return true;
-    }
-
-    bool OnGossipHello(Player* player, Creature* creature) override
-    {
-        if (player->GetQuestStatus(QUEST_DEATH_CHALLENGE) == QUEST_STATUS_INCOMPLETE && creature->IsFullHealth())
-        {
-            if (player->HealthBelowPct(10))
-                return true;
-
-            if (player->isInCombat() || creature->isInCombat())
-                return true;
-
-            player->ADD_GOSSIP_ITEM(GossipOptionNpc::None, GOSSIP_ACCEPT_DUEL, GOSSIP_SENDER_MAIN, GOSSIP_ACTION_INFO_DEF);
-            player->SEND_GOSSIP_MENU(player->GetGossipTextId(creature), creature->GetGUID());
-        }
-        return true;
-    }
-
-    CreatureAI* GetAI(Creature* creature) const
-    {
-        return new npc_death_knight_initiateAI(creature);
-    }
-
-    struct npc_death_knight_initiateAI : public CombatAI
-    {
-        npc_death_knight_initiateAI(Creature* creature) : CombatAI(creature)
-        {
-            m_bIsDuelInProgress = false;
+            return player && player->IsInWorld() && player->IsAlive() && player->GetMap() == initiate->GetMap()
+                && initiate->IsWithinDistInMap(player, 60.0f) && player->GetQuestStatus(QUEST_DEATH_CHALLENGE) == QUEST_STATUS_INCOMPLETE;
         }
 
-        bool lose;
-        ObjectGuid m_uiDuelerGUID;
-        uint32 m_uiDuelTimer;
-        bool m_bIsDuelInProgress;
-
-        void Reset()
+        // called on spawn and by EnterEvadeMode
+        void Reset() override
         {
-            lose = false;
+            if (Player* challenger = ObjectAccessor::GetPlayer(*me, challengerGUID))
+                challenger->RemoveGameObject(SPELL_DUEL_FLAG, true);
+
+            challengerGUID.Clear();
+            step = STEP_IDLE;
+            timer = 0;
+            yielded = false;
             me->RestoreFaction();
-            CombatAI::Reset();
-
-            me->SetFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_UNK_15);
-
-            m_uiDuelerGUID.Clear();
-            m_uiDuelTimer = 5000;
-            m_bIsDuelInProgress = false;
         }
 
-        void SpellHit(Unit* pCaster, const SpellInfo* pSpell)
+        void JustReachedHome() override
         {
-            if (!m_bIsDuelInProgress && pSpell->Id == SPELL_DUEL)
-            {
-                m_uiDuelerGUID = pCaster->GetGUID();
-                m_bIsDuelInProgress = true;
-            }
+            me->SetFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
         }
 
-       void DamageTaken(Unit* pDoneBy, uint32 &uiDamage, DamageEffectType dmgType)
+        bool StartDuel(Player* player)
         {
-            if (m_bIsDuelInProgress && pDoneBy->IsControlledByPlayer())
-            {
-                if (pDoneBy->GetGUID() != m_uiDuelerGUID && pDoneBy->GetOwnerGUID() != m_uiDuelerGUID) // other players cannot help
-                    uiDamage = 0;
-                else if (uiDamage >= me->GetHealth())
-                {
-                    uiDamage = 0;
+            if (IsBusy() || me->isInCombat() || !me->IsFullHealth() || player->isInCombat() || !IsValidChallenger(me, player))
+                return false;
 
-                    if (!lose)
-                    {
-                        pDoneBy->RemoveGameObject(SPELL_DUEL_FLAG, true);
-                        pDoneBy->AttackStop();
-                        me->CastSpell(pDoneBy, SPELL_DUEL_VICTORY, true);
-                        lose = true;
-                        me->CastSpell(me, 7267, true);
-                        me->RestoreFaction();
-                    }
-                }
-            }
+            challengerGUID = player->GetGUID();
+            step = SAY_DUEL_FIRST;
+            timer = 0;
+            me->RemoveFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP);
+            me->SetFacingToObject(player);
+            player->CastSpell(player, SPELL_DUEL_FLAG, true);
+            return true;
         }
 
-        void UpdateAI(uint32 uiDiff)
+        void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*dmgType*/) override
         {
-            if (!UpdateVictim())
+            Unit* owner = attacker ? attacker->GetCharmerOrOwnerOrSelf() : nullptr;
+            if (step != STEP_FIGHT || yielded || !owner || owner->GetGUID() != challengerGUID)
             {
-                if (m_bIsDuelInProgress)
-                {
-                    if (m_uiDuelTimer <= uiDiff)
-                    {
-                        me->setFaction(FACTION_HOSTILE);
-
-                        if (Unit* unit = Unit::GetUnit(*me, m_uiDuelerGUID))
-                            AttackStart(unit);
-                    }
-                    else
-                        m_uiDuelTimer -= uiDiff;
-                }
+                damage = 0;     // nobody else takes part in the duel
                 return;
             }
 
-            if (m_bIsDuelInProgress)
+            if (damage < me->GetHealth())
+                return;
+
+            damage = 0;
+            yielded = true;
+            if (Player* challenger = ObjectAccessor::GetPlayer(*me, challengerGUID))
             {
-                if (lose)
-                {
-                    if (!me->HasAura(7267))
-                        EnterEvadeMode();
-                    return;
-                }
-                else if (me->getVictim() && me->getVictim()->GetTypeId() == TYPEID_PLAYER && me->getVictim()->HealthBelowPct(10))
-                {
-                    me->getVictim()->CastSpell(me->getVictim(), 7267, true); // beg
-                    me->getVictim()->RemoveGameObject(SPELL_DUEL_FLAG, true);
-                    EnterEvadeMode();
-                    return;
-                }
+                challenger->KilledMonsterCredit(NPC_DEATH_CHALLENGE_CREDIT);
+                challenger->AttackStop();
+            }
+        }
+
+        void DamageDealt(Unit* victim, uint32& damage, DamageEffectType /*damageType*/) override
+        {
+            // the duel is not lethal for the challenger: stop at 1 health, UpdateAI ends it below 10 %
+            if (victim->GetGUID() == challengerGUID && damage >= victim->GetHealth())
+                damage = victim->GetHealth() > 1 ? victim->GetHealth() - 1 : 0;
+        }
+
+        void UpdateAI(uint32 diff) override
+        {
+            if (step == STEP_IDLE)
+                return;
+
+            Player* challenger = ObjectAccessor::GetPlayer(*me, challengerGUID);
+            if (yielded || !IsValidChallenger(me, challenger) || (step == STEP_FIGHT && challenger->HealthBelowPct(10)))
+            {
+                if (challenger && !yielded)
+                    challenger->AttackStop();
+                EnterEvadeMode();
+                return;
             }
 
-            // TODO: spells
+            if (step < STEP_FIGHT && timer > diff)
+            {
+                timer -= diff;
+                return;
+            }
 
-            CombatAI::UpdateAI(uiDiff);
+            if (step <= SAY_DUEL_LAST)
+            {
+                Talk(step, challengerGUID);
+                timer = step == SAY_DUEL_FIRST ? 1500 : 1000;
+                ++step;
+                return;
+            }
+
+            if (step == STEP_ATTACK)
+            {
+                step = STEP_FIGHT;
+                timer = DUEL_ENGAGE_GRACE;
+                me->setFaction(FACTION_DUEL_HOSTILE);
+                AttackStart(challenger);
+                return;
+            }
+
+            if (!me->isInCombat())
+            {
+                if (timer <= diff)      // never engaged (challenger unreachable)
+                    EnterEvadeMode();
+                else
+                    timer -= diff;
+                return;
+            }
+
+            if (!UpdateVictim())
+                return;
+
+            DoMeleeAttackIfReady();
         }
     };
 
+    bool OnGossipHello(Player* player, Creature* creature) override
+    {
+        npc_death_knight_initiateAI* ai = CAST_AI(npc_death_knight_initiateAI, creature->AI());
+        if (!ai || ai->IsBusy() || creature->isInCombat())
+        {
+            player->CLOSE_GOSSIP_MENU();    // no menu while a duel is set up or running
+            return true;
+        }
+
+        return false;       // gossip menu 9765 from the database
+    }
+
+    bool OnGossipSelect(Player* player, Creature* creature, uint32 /*sender*/, uint32 /*action*/) override
+    {
+        player->PlayerTalkClass->ClearMenus();
+        player->CLOSE_GOSSIP_MENU();
+
+        // a second open menu selected after the first duel started is rejected here
+        if (npc_death_knight_initiateAI* ai = CAST_AI(npc_death_knight_initiateAI, creature->AI()))
+            ai->StartDuel(player);
+        return true;
+    }
+
+    CreatureAI* GetAI(Creature* creature) const override
+    {
+        return new npc_death_knight_initiateAI(creature);
+    }
 };
 
 /*######
@@ -1232,7 +1231,7 @@ void AddSC_the_scarlet_enclave_c1()
     new npc_unworthy_initiate();
     new npc_unworthy_initiate_anchor();
     new go_acherus_soul_prison();
-    //new npc_death_knight_initiate();
+    new npc_death_knight_initiate();
     new npc_salanar_the_horseman();
     new npc_dark_rider_of_acherus();
     new npc_ros_dark_rider();
