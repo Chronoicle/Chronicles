@@ -90,6 +90,7 @@ Confirmed and not started: #275 spell charges ignore haste while recharging (nee
 
 ## Waiting for the owner
 
+- OK to apply `sql/custom/fix_66_ashbringer_turn_in.sql` (#66, PR #385: Ashbringer quest 42811 can be turned in) after a DB backup, then a restart. Not tested in game.
 - In-game tests of what went live on 2026-12-19 (see the issues labelled `live` + `needs-test`).
 - OK to apply the SQL of #266, #255 and #265 and a second "restart now".
 - #248: the measuring runs on uwow.
