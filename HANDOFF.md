@@ -37,7 +37,9 @@ Read-only audit by the team on a copy of the live world DB (`Documents\Codex\sta
 
 Second batch (#367 to #371, PRs #372 to #376) went live 2026-12-21 22:35 UTC.
 
-Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
+Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
+
+Nightborne (#352), checked 2026-12-21 in the DB copy and core code, not in game: scenario 1443 (map 1840) is complete. Every step has a sender in `smart_scripts` (61078, 61047, 61089, 61090, 61617, 61091), and the missing events 59982 / 60000 / 60002 / 60172 and maps 1622 / 1774 belong to other races. Only the exit portal needed a fix: `fix_352_nightborne_sunwell_exit.sql` (not applied). In-game run still owed.
 
 ## Open pull requests
 
