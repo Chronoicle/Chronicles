@@ -260,7 +260,11 @@ void Mission::BonusRoll(Player* owner)
     res.Result = GARRISON_SUCCESS;
     owner->SendDirectMessage(res.Write());
 
-    auto missionRewardEntry = sGarrisonMgr.GetMissionRewardByRecID(PacketInfo.RecID);
+    uint32 rewardXP = 0;
+    if (auto missionRewardEntries = sGarrisonMgr.GetMissionRewardsByRecID(PacketInfo.RecID))
+        for (auto const& missionRewardEntry : *missionRewardEntries)
+            rewardXP += missionRewardEntry.RewardXP;
+
     for (auto f : CurrentFollowerDBIDs)
     {
         auto follower = garrison->GetFollower(f);
@@ -308,16 +312,15 @@ void Mission::BonusRoll(Player* owner)
             }
         }
 
-        if (!missionRewardEntry || follower->PacketInfo.FollowerStatus & GarrisonConst::GarrisonFollowerFlags::FOLLOWER_STATUS_NO_XP_GAIN)
+        if (!rewardXP || follower->PacketInfo.FollowerStatus & GarrisonConst::GarrisonFollowerFlags::FOLLOWER_STATUS_NO_XP_GAIN)
             continue;
 
-        if (missionRewardEntry->HasFollowerXPReward())
         {
             WorldPackets::Garrison::GarrisonFollowerChangedXP data;
-            data.TotalXp = missionRewardEntry->RewardXP;
+            data.TotalXp = rewardXP;
             data.Follower = follower->PacketInfo;
 
-            follower->GiveXP(missionRewardEntry->RewardXP);
+            follower->GiveXP(rewardXP);
             garrison->ReTrainFollower(nullptr, follower->PacketInfo.GarrFollowerID);
 
             data.Follower2 = follower->PacketInfo;
