@@ -1,4 +1,4 @@
--- Undo fix_raid_quest_items_360.sql (Refs #360): back to the rows of the 2026-12-21 05:20 backup.
+-- Undo fix_360_raid_quest_items.sql (Refs #360): back to the rows of the 2026-12-21 05:20 backup.
 DELETE FROM world.creature_queststarter WHERE id = 119723 AND quest IN (47725, 47726, 47727);
 
 DELETE FROM world.creature_loot_template WHERE Entry = 118289 AND Item IN (151248, 151249, 151250) AND Chance = 100 AND QuestRequired = 1 AND LootMode IN (1, 2, 4);

@@ -8,7 +8,7 @@
 --    LootMode 0 (every difficulty), so on one kill 152902 and 152906 both dropped, and odd chances (Imonar M 10 %,
 --    Aggramar H 60.6 %, Aggramar M 0.469 %). With QuestRequired the chance applies only to players who still need the
 --    quest, so it is 100 (the 40-87 % on Wowhead are drops per kill over all players, including those who did not need it).
--- Undo: undo_raid_quest_items_360.sql. Guarded: a second run changes nothing.
+-- Undo: undo_360_raid_quest_items.sql. Guarded: a second run changes nothing.
 
 INSERT INTO world.creature_loot_template (Entry, Item, Currency, Reference, Chance, QuestRequired, LootMode, GroupId, MinCount, MaxCount, Shared, Comment)
 SELECT 118289, v.item, 0, 0, 100, 1, v.mode, 0, 1, 1, 0, NULL
