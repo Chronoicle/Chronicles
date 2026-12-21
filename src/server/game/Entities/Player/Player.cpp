@@ -18975,11 +18975,42 @@ bool Player::CanRewardQuest(Quest const* quest, bool msg)
     return true;
 }
 
+static Item* GetArtifactWeaponOrBagged(Player* player);
+
+static Item* GetBankedArtifact(Player* player)
+{
+    for (uint8 i = BANK_SLOT_ITEM_START; i < BANK_SLOT_ITEM_END; ++i)
+        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
+            if (item->GetTemplate() && item->GetTemplate()->GetArtifactID())
+                return item;
+
+    for (uint8 i = BANK_SLOT_BAG_START; i < BANK_SLOT_BAG_END; ++i)
+        if (Bag* bag = player->GetBagByPos(i))
+            for (uint32 j = 0; j < bag->GetBagSize(); ++j)
+                if (Item* item = bag->GetItemByPos(j))
+                    if (item->GetTemplate() && item->GetTemplate()->GetArtifactID())
+                        return item;
+
+    return nullptr;
+}
+
 bool Player::CanRewardQuest(Quest const* quest, uint32 reward, bool msg)
 {
     // prevent receive reward with quest items in bank or for not completed quest
     if (!CanRewardQuest(quest, msg))
         return false;
+
+    // Artifact Power goes only to an equipped or carried artifact (RewardQuest): with the artifact in the bank
+    // the reward would be lost, so the quest waits until the player takes it out (#368)
+    if (quest->RewardArtifactXP && !GetArtifactWeaponOrBagged(this))
+    {
+        if (Item* banked = GetBankedArtifact(this))
+        {
+            if (msg)
+                SendEquipError(EQUIP_ERR_ITEM_NOT_FOUND, nullptr, nullptr, banked->GetEntry());
+            return false;
+        }
+    }
 
     ItemPosCountVec dest;
     if (quest->m_rewChoiceItemsCount)
@@ -19350,8 +19381,6 @@ void Player::RewardQuestPackage(uint32 questPackageId, uint32 onlyItemId /*= 0*/
         }
     }
 }
-
-static Item* GetArtifactWeaponOrBagged(Player* player);
 
 void Player::RewardQuest(Quest const* quest, uint32 reward, Object* questGiver, bool announce)
 {
