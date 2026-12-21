@@ -37,7 +37,7 @@ Read-only audit by the team on a copy of the live world DB (`Documents\Codex\sta
 
 Second batch (#367 to #371, PRs #372 to #376) went live 2026-12-21 22:35 UTC.
 
-Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
+Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
 
 ## Open pull requests
 
@@ -46,6 +46,7 @@ Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 
 | #297 (draft) | Tool: apply a character snapshot | Draft |
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
 | #242 | Companion: read-only creature lookup | Open |
+| `claude/project-thread-j2cwjo` (draft) | #198: Cathedral bats fly down after Domatrax, so Mephistroth can appear. `fix_198_bats_path.sql`, 4 rows, no build needed | SQL not applied, not tested in game |
 
 Branches without a pull request: `chronoicle/335-tormentorum`, `-335-ashgolm`, `-335-cordana` (Vault of the Wardens, not reviewed; Cordana's code and SQL go together), `chronoicle/334-object-names` (17 of 551 garbled object names), `chronoicle/252-wp6-everbloom-data`, `chronoicle/209-english-quest-texts` (owner: do not apply; #336 keeps the 200 rows).
 
