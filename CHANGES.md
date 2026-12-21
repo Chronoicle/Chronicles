@@ -4,6 +4,7 @@ Format: `date — who — what — status — undo`. Core code changes are also 
 
 ## 2026-12-21
 
+- Claude (Christian's lead session) - restart 21:42 UTC (owner "restart now", 1 online): `main` at 586ee2a. Frostbrood dragon flight #351 (PR #353, SQL), Death's Challenge initiates #349 (PR #354, C++ + SQL), SmartAI reset on reaching home #355 (PR #357), Defile #356 (PR #361, C++ + SQL), allied race recruitment #352 (PR #363, C++ + SQL), Legionfall campaign and contributions #358 (PR #364, C++ + SQL), world quests #359 (PR #365, C++ + SQL), raid quest items #360 (PR #366, SQL). Binary sha256 `f4912151fa0f4652...`. Backup `chronicles-20261221T2142Z.sql.gz`. All Codex-reviewed; not tested in game. Undo: `worldserver.bak-586ee2a-20261221-2142` plus `undo_349_...`, `undo_351_...`, `undo_352_...`, `undo_356_...`, `undo_358_...`, `undo_359_...`, `undo_360_...`.
 - Claude (Christian's lead session) - SQL + restart 15:54 UTC (owner "restart now", 3 online): `fix_347_dk_spell_area_end_status.sql` (#347, PR #348): 5 DK start `spell_area` rows quest_end_status 32 -> 11 (Scarlet Crusade Disguise 53081, Chapter III phase 53107 with the Lich King and the 12779 mobs, Chapter V phase 58354 with Darion). Binary unchanged (19663e5, sha256 c5bffc7e9af949c8...). Backup `chronicles-20261221T1553Z.sql.gz`. Not tested in game. Undo: `undo_347_dk_spell_area_end_status.sql` + restart.
 
 ## 2026-12-20

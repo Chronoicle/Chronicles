@@ -7,12 +7,12 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 ## Where we are
 
 - **One public realm, "Chronicles"**, at `chronicles-wow.com` since 2026-12-16: Gigahost gateway, then the homelab VM. Server map and access are in `AGENTS.md`.
-- **The live worldserver is `main` at 19663e5**, deployed 2026-12-20 14:36 UTC (owner: "restart now"). Binary sha256 `c5bffc7e9af949c8...`. Rollback binary `/opt/chronicles/bin/worldserver.bak-19663e5-20261220-1435` (build `ce0d016`).
+- **The live worldserver is `main` at 586ee2a**, deployed 2026-12-21 21:42 UTC (owner: "restart now"). Binary sha256 `f4912151fa0f4652...`, homelab build `~/chronicles-build/build-586ee2a`. Rollback binary `/opt/chronicles/bin/worldserver.bak-586ee2a-20261221-2142` (that is `19663e5`).
 - **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244).
 - The deploy lock is `/opt/chronicles/DEPLOY.lock` (PR #305). None is held.
 - Every deploy has a `Live:` comment on its issues with sha256, backup, checks and undo. `CHANGES.md` has one line per deploy.
 
-## Deploys of 2026-12-19 and 2026-12-20 (UTC)
+## Deploys of 2026-12-19 to 2026-12-21 (UTC)
 
 | When | Build | What went live |
 |---|---|---|
@@ -25,12 +25,23 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 | 20 Dec 03:58 | `ce0d016` | Jarvis gossip crash #337 (PR #338, review waived by the owner), Path of Flame #282 (with SQL), aura 270 per caster #329, Warglaives name #219 (SQL) |
 | 20 Dec 05:13 | launcher manifest | Clients on base builds `3b0517b5...` and `363cbcdc...` accepted, two blobs added (#339). Undo: `manifest_before_oldbase_20261220.json` on the VPS |
 | 20 Dec 14:36 | `19663e5` | PvP item scale #278, Contagion #277 (with SQL), Undead Paladin #331 (with SQL; client behaviour untested) |
+| 21 Dec 15:54 | same | SQL: DK start `spell_area` rows #347 |
+| 21 Dec 21:42 | `586ee2a` | #349 #351 #352 #355 #356 #358 #359 #360 (PRs #353 #354 #357 #361 #363 #364 #365 #366), seven SQL fixes |
 
 Confirmed in game by the owner: #282, #337, #339. Almost everything else is labelled `live` + `needs-test`.
 
 ## Starting-zone and Legion quest audit (2026-12-21)
 
-Read-only audit by the team on a copy of the live world DB (`Documents\Codex\startzones-20261221\world.sqlite`, from the 05:20 UTC backup): every starting zone, DK and DH, class quests, allied races, Legion class halls and artifacts, zone storylines, dungeon, raid and world quest unlocks. Reports land in that folder, with a GPT review. First result, reported by the owner in game: #347, three DK `spell_area` rows with `quest_end_status = 32` (FAILED only) so Scarlet Crusade Disguise 53081 never applies; fix `sql/custom/fix_347_dk_spell_area_end_status.sql` (+ undo) applied 2026-12-21 15:54 UTC with a restart, not tested in game. Open DK start bugs from the owner: #349 (Death's Challenge initiates: speed, stuck at 1 HP), #350 (Lich King position; retest first, he was hidden by 53107), #351 (Frostbrood Vanquisher does not fly); members dkfix and dkdragon are writing fixes.
+Read-only audit by the team on a copy of the live world DB (`Documents\Codex\startzones-20261221\world.sqlite`, from the 05:20 UTC backup): every starting zone, DK and DH, class quests, allied races, Legion class halls and artifacts, zone storylines, dungeon, raid and world quest unlocks. Reports are `<role>/REPORT.md` in that folder; Codex reviews are in `review/`. Fixes from it went live on 2026-12-21 (see the table above).
+
+Second batch, all Codex-reviewed, not yet live (next restart, needs a homelab build):
+- #369 mission quests start at the head of their chain (PR #372, C++).
+- #370 Suramar Insurrection chapter gates and 43502 (PR #373, SQL).
+- #368 100 AP before every first forge quest, Outlaw Dreadblades (PR #374, SQL + C++; last re-review running).
+- #371 missions give every reward row, ToS/Antorus raid quest items, EN/NH raid missions offered (PR #375, C++ + schema SQL; deploy SQL and core together).
+- #367 54 reversed `spell_area` rows (PR #376, SQL).
+
+Still open from the audit, not assigned: Val'sharah (Tyrande 102938 and Elothir 92783 unspawned), Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
 
 ## Open pull requests
 
