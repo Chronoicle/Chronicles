@@ -5,9 +5,11 @@
 --    mission can have several reward rows. Existing rows keep their values.
 -- 2. Add the 32 item rows (ItemAmount 1, Unknown = the item's IconFileDataID from Item.db2, like the existing rows).
 -- Needs the #371 core (GarrisonMgr keeps every row). An older core loads only one row per mission.
--- Idempotent. Takes effect after a worldserver restart.
-SET @pk = (SELECT COUNT(*) > 0 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mission_reward' AND INDEX_NAME = 'PRIMARY');
-SET @q = IF(@pk, 'ALTER TABLE `mission_reward` DROP PRIMARY KEY, ADD UNIQUE KEY `MissionReward` (`MissionID`, `RewardItemID`, `CurrencyID`)', 'DO 0');
+-- Idempotent. Takes effect after a worldserver restart. Run with the world schema selected; the ALTER commits
+-- implicitly, so take a backup of mission_reward first. The key changes only when the table has exactly
+-- PRIMARY KEY (MissionID); any other layout is left alone (the inserts then fail on a duplicate key, loudly).
+SET @pk = (SELECT COUNT(*) = 1 AND MAX(`COLUMN_NAME`) = 'MissionID' FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mission_reward' AND INDEX_NAME = 'PRIMARY');
+SET @q = IF(@pk, 'ALTER TABLE `mission_reward` DROP PRIMARY KEY, ADD UNIQUE KEY `MissionReward` (`MissionID`, `RewardItemID`, `CurrencyID`)', 'SELECT 1');
 PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;
 
 INSERT INTO `mission_reward` (`MissionID`, `RewardXP`, `RewardItemID`, `ItemAmount`, `CurrencyID`, `CurrencyValue`, `BonusAbilityID`, `KillCredit`, `Unknown`)

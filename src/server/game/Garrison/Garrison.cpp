@@ -25,6 +25,7 @@
 #include "MiscPackets.h"
 #include "InstanceScript.h"
 #include "LootPackets.h"
+#include "Mail.h"
 #include "DatabaseEnv.h"
 #include "NPCPackets.h"
 #include <G3D/Quat.h>
@@ -2594,9 +2595,25 @@ void Garrison::RewardMission(uint32 missionRecID, bool owermax/* = false*/)
 
         hasItemReward = true;
         ItemPosCountVec dest;
-        if (_owner->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, missionRewardEntry->RewardItemID, missionRewardEntry->ItemAmount) == EQUIP_ERR_OK)
+        InventoryResult storeResult = _owner->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, missionRewardEntry->RewardItemID, missionRewardEntry->ItemAmount);
+        if (storeResult == EQUIP_ERR_OK)
+        {
             if (Item* item = _owner->StoreNewItem(dest, missionRewardEntry->RewardItemID, true, Item::GenerateItemRandomPropertyId(missionRewardEntry->RewardItemID, _owner->GetLootSpecID())))
                 _owner->SendNewItem(item, missionRewardEntry->ItemAmount, true, false);
+        }
+        else if (storeResult == EQUIP_ERR_INV_FULL)
+        {
+            // Bags full: mail the item, so a mission with several item rewards loses none of them (#371).
+            if (Item* item = Item::CreateItem(missionRewardEntry->RewardItemID, missionRewardEntry->ItemAmount, _owner))
+            {
+                CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+                item->SaveToDB(trans);
+                MailDraft draft("Mission reward", "Your bags were full, so your mission reward was sent here.");
+                draft.AddItem(item);
+                draft.SendMailTo(trans, _owner, MailSender(MAIL_NORMAL, 0, MAIL_STATIONERY_GM), MAIL_CHECK_MASK_COPIED);
+                CharacterDatabase.CommitTransaction(trans);
+            }
+        }
     }
 
     if (!hasItemReward)
