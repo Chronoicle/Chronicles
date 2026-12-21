@@ -58,7 +58,7 @@ public:
 
     void Initialize();
     void OnChangeContributionState(uint32 contribuiontID, ContributionData::ContributionState newState);
-    void Contribute(Player* player, uint8 contributuinID);
+    void Contribute(Player* player, uint32 contributionID);
     void ContributionGetState(Player* player, uint32 contributionID, uint32 contributionGuid);
 
 private:

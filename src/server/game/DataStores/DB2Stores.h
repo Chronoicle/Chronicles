@@ -68,6 +68,7 @@ TC_GAME_API extern DB2Storage<ChrClassesEntry>                          sChrClas
 TC_GAME_API extern DB2Storage<ChrClassesXPowerTypesEntry>               sChrClassesXPowerTypesStore;
 TC_GAME_API extern DB2Storage<ChrRacesEntry>                            sChrRacesStore;
 TC_GAME_API extern DB2Storage<ChrSpecializationEntry>                   sChrSpecializationStore;
+TC_GAME_API extern DB2Storage<ContributionEntry>                       sContributionStore;
 TC_GAME_API extern DB2Storage<ConversationLineEntry>                    sConversationLineStore;
 TC_GAME_API extern DB2Storage<CreatureDisplayInfoEntry>                 sCreatureDisplayInfoStore;
 TC_GAME_API extern DB2Storage<CreatureDisplayInfoExtraEntry>            sCreatureDisplayInfoExtraStore;

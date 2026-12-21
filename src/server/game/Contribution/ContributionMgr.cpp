@@ -61,7 +61,9 @@ void ContributionMgr::Initialize()
         obj.CurrentUnderAtackTimer = 0;
         obj.UpTimeSecs = v->UpTimeSecs;
         obj.DownTimeSecs = v->DownTimeSecs;
-        obj.State = ContributionData::ContributionState::CONTRIBUTION_STATE_ACTIVE;
+        // Same as the CurrentStage world state template above. The building cycle (BUILDING -> ACTIVE -> UNDERATTACK ->
+        // DESTROYED) is not implemented, so every building stays under construction and takes contributions.
+        obj.State = ContributionData::ContributionState::CONTRIBUTION_STATE_BUILDING;
         obj.WorldStateVareables[0] = v->CurrentStageWorldStateID;
         obj.WorldStateVareables[1] = v->ProgressWorldStateID;
         obj.WorldStateVareables[2] = v->OccurrencesWorldStateID;
@@ -124,42 +126,77 @@ inline uint32 GetPersonalTracker(uint32 contributionID)
     }
 }
 
-void ContributionMgr::Contribute(Player* player, uint8 contributuinID)
+void ContributionMgr::Contribute(Player* player, uint32 contributionID)
 {
     //@TODO correct packet to usage ContributionResult
 
-    // The client sends the Contribution ID (1 Mage Tower, 3 Command Center, 4 Nether Disruptor), which equals the
-    // ManagedWorldState ID. Its ManagedWorldStateInput row names the hidden turn-in quest (46277 / 46735 / 46736):
-    // repeatable, autocomplete, takes the 100 war supplies through its currency objective and gives its rewards.
-    uint32 rewardQuest = 0;
-    for (auto v : sManagedWorldStateInputStore)
-        if (v->ManagedWorldStateID == contributuinID)
-            rewardQuest = v->QuestID;
-
-    Quest const* quest = rewardQuest ? sQuestDataStore->GetQuestTemplate(rewardQuest) : nullptr;
-    uint32 tracker = GetPersonalTracker(contributuinID);
-    if (!quest || !tracker || !player->CanTakeQuest(quest, false))
+    auto sendError = [player](UIErrors error)
     {
         WorldPackets::Misc::DisplayGameError display;
-        display.Error = UIErrors::ERR_CANT_DO_THAT_RIGHT_NOW;
+        display.Error = error;
         player->SendDirectMessage(display.Write());
+    };
+
+    // The client sends the Contribution ID (1 Mage Tower, 3 Command Center, 4 Nether Disruptor; unverified on the wire,
+    // the packet field is called OrderIndex). Contribution -> ManagedWorldStateInput gives the managed world state
+    // (building) and the hidden turn-in quest (46277 / 46735 / 46736): repeatable, autocomplete, takes the 100 war
+    // supplies through its currency objective and gives its rewards.
+    ContributionEntry const* contribution = sContributionStore.LookupEntry(contributionID);
+    ManagedWorldStateInputEntry const* input = contribution ? sManagedWorldStateInputStore.LookupEntry(contribution->ManagedWorldStateInputID) : nullptr;
+    Quest const* quest = input ? sQuestDataStore->GetQuestTemplate(input->QuestID) : nullptr;
+    uint32 stateID = input ? uint32(input->ManagedWorldStateID) : 0;
+    uint32 tracker = GetPersonalTracker(stateID);
+    auto building = _contributionObjects.find(stateID);
+    // ValidInputConditionID (49492-49494): Legionfall Supplies done (quest PrevQuestID), 100 supplies (CanRewardQuest)
+    // and the building under construction (world state expression, not evaluated by the core: checked here)
+    if (!quest || !tracker || building == _contributionObjects.end()
+        || building->second.State != ContributionData::ContributionState::CONTRIBUTION_STATE_BUILDING
+        || !player->CanTakeQuest(quest, false))
+    {
+        sendError(UIErrors::ERR_CANT_DO_THAT_RIGHT_NOW);
         return;
     }
 
     if (!player->HasCurrency(CURRENCY_TYPE_LEGIONFALL_WAR_SUPPLIES, 100))
     {
-        WorldPackets::Misc::DisplayGameError display;
-        display.Error = UIErrors::ERR_NOT_ENOUGH_CURRENCY;
-        player->SendDirectMessage(display.Write());
+        sendError(UIErrors::ERR_NOT_ENOUGH_CURRENCY);
         return;
+    }
+
+    // RewardQuest takes the supplies first and drops reward items that do not fit, so check bag space before:
+    // each item on its own (CanRewardQuest), then that no two reward items want the same slot.
+    if (!player->CanRewardQuest(quest, 0, true))
+        return;
+
+    std::set<uint16> usedSlots;
+    for (uint32 i = 0; i < QUEST_ITEM_COUNT; ++i)
+    {
+        if (!quest->RewardItemId[i])
+            continue;
+
+        ItemPosCountVec dest;
+        if (player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, quest->RewardItemId[i], quest->RewardItemCount[i]) != EQUIP_ERR_OK)
+        {
+            player->SendEquipError(EQUIP_ERR_INV_FULL, nullptr, nullptr, quest->RewardItemId[i]);
+            return;
+        }
+
+        for (ItemPosCount const& pos : dest)
+        {
+            if (!usedSlots.insert(pos.pos).second)
+            {
+                player->SendEquipError(EQUIP_ERR_INV_FULL, nullptr, nullptr, quest->RewardItemId[i]);
+                return;
+            }
+        }
     }
 
     player->RewardQuest(quest, 0, nullptr, false);
     // personal tracker: criteria tree 58065 of "Begin Construction" (46245) counts it
     player->ModifyCurrency(tracker, 1, false, true);
 
-    auto var1 = _contributionObjects[contributuinID].WorldStateVareables[1];
-    sWorldStateMgr.SetWorldState(var1, 0, sWorldStateMgr.GetWorldStateValue(var1) + 1);
+    uint32 progressWorldState = building->second.WorldStateVareables[1];
+    sWorldStateMgr.SetWorldState(progressWorldState, 0, sWorldStateMgr.GetWorldStateValue(progressWorldState) + 1);
 
     //! ToDo: registre contributuin at worldstate mgr.
 }
