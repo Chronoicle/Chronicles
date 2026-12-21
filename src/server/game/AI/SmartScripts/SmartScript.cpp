@@ -4418,7 +4418,8 @@ void SmartScript::DecPhase(int32 p)
 
 bool SmartScript::IsInPhase(uint32 p) const
 {
-    return ((1 << (mEventPhase - 1)) & p) != 0;
+    // phase 0 (no phase) matches no phase mask; avoids a negative shift (#355)
+    return mEventPhase > 0 && mEventPhase < SMART_EVENT_PHASE_MAX && (p & (1u << (mEventPhase - 1))) != 0;
 }
 
 void SmartScript::SetPhase(uint32 p)
