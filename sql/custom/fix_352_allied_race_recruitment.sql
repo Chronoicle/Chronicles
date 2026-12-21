@@ -29,10 +29,13 @@ SELECT 129914, 49756 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM world.creature_qu
 --    A Second Ally for the Cause 50254 / 50248 as ElseGroup 1), no ally chosen for that quest yet (objective
 --    65016 / 64946 / 65104 / 65024 not done), and its own gate quest not done (so the second choice offers only the
 --    other race). ElseGroup 1 repeats the achievement row because condition groups are ORed.
+--    The first SELECT names every column: MySQL needs unique derived-table column names.
 INSERT INTO world.conditions (SourceTypeOrReferenceId, SourceGroup, SourceEntry, SourceId, ElseGroup, ConditionTypeOrReference, ConditionTarget,
   ConditionValue1, ConditionValue2, ConditionValue3, NegativeCondition, ErrorTextId, ScriptName, Comment)
 SELECT * FROM (
-SELECT 33, 0, 752, 0, 0, 9, 0, 50242, 0, 0, 0, 0, '', '#352 Highmountain: choice quest 50242 in the log'
+SELECT 33 AS SourceTypeOrReferenceId, 0 AS SourceGroup, 752 AS SourceEntry, 0 AS SourceId, 0 AS ElseGroup, 9 AS ConditionTypeOrReference,
+  0 AS ConditionTarget, 50242 AS ConditionValue1, 0 AS ConditionValue2, 0 AS ConditionValue3, 0 AS NegativeCondition, 0 AS ErrorTextId,
+  '' AS ScriptName, '#352 Highmountain: choice quest 50242 in the log' AS Comment
 UNION ALL SELECT 33, 0, 752, 0, 0, 41, 0, 50242, 65016, 0, 1, 0, '', '#352 Highmountain: ally of 50242 not chosen yet'
 UNION ALL SELECT 33, 0, 752, 0, 0, 8, 0, 47957, 0, 0, 1, 0, '', '#352 Highmountain: gate 47957 not done'
 UNION ALL SELECT 33, 0, 752, 0, 1, 17, 0, 12445, 0, 0, 0, 0, '', '#352 Highmountain: unlock requirements achievement'
