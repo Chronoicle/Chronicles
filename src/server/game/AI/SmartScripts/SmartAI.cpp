@@ -637,6 +637,9 @@ int SmartAI::Permissible(const Creature* creature)
 
 void SmartAI::JustReachedHome()
 {
+    // EnterEvadeMode leaves the reset to here when the creature walks home (as TrinityCore does);
+    // without it once-only events, timers, the phase and SMART_EVENT_RESET stay as they were until respawn (#355)
+    GetScript()->OnReset();
     GetScript()->ProcessEventsFor(SMART_EVENT_REACHED_HOME);
 
     CreatureGroup* formation = me->GetFormation();
