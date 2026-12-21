@@ -12411,6 +12411,17 @@ void Player::SendInitWorldStates(uint32 zoneid, uint32 areaid)
                     if (!worldQuest->quest || !worldQuest->quest->IsEmissary() || (FindQuestSlot(iter->first) < MAX_QUEST_LOG_SIZE))
                         continue;
 
+                    // Emissaries need the world quest unlock of their region (#359): Argus 48199 "The Burning Heart",
+                    // Broken Isles the bit of 41694 "World Quests Available" (set by Uniting the Isles 43341 / 45727).
+                    int32 sortId = worldQuest->quest->QuestSortID;
+                    if (sortId == 8574 || sortId == 8701 || sortId == 8899)
+                    {
+                        if (!IsQuestRewarded(48199))
+                            continue;
+                    }
+                    else if (!IsQuestBitFlaged(sDB2Manager.GetQuestUniqueBitFlag(41694)))
+                        continue;
+
                     if (sQuestDataStore->WorldLegionInvasionZoneID && sQuestDataStore->WorldLegionInvasionZoneID == worldQuest->quest->QuestSortID && !worldQuest->worldQuest->PrimaryID && !worldQuest->quest->IsLegionInvasion())
                         continue;
 
@@ -20579,10 +20590,11 @@ void Player::SetQuestCompletedBit(uint32 questBit, bool completed)
 
 bool Player::IsQuestBitFlaged(uint32 questBit) const
 {
-    if (!questBit)
+    if (!questBit || ((questBit - 1) >> 5) >= QUESTS_COMPLETED_BITS_SIZE)
         return false;
 
-    return HasFlag(PLAYER_FIELD_QUEST_COMPLETED + (questBit - 1) / 31, 1 << ((questBit - 1) % 31));
+    // Same layout as SetQuestCompletedBit: 32 bits per field.
+    return HasFlag(PLAYER_FIELD_QUEST_COMPLETED + ((questBit - 1) >> 5), 1 << ((questBit - 1) & 31));
 }
 
 void Player::AreaExploredOrEventHappens(uint32 questId)
