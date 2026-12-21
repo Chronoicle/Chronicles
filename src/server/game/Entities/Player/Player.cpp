@@ -19761,8 +19761,17 @@ void Player::RewardQuest(Quest const* quest, uint32 reward, Object* questGiver, 
 
 void Player::SetRewardedQuest(uint32 quest_id)
 {
-    m_RewardedQuests.insert(quest_id);
+    if (!m_RewardedQuests.insert(quest_id).second)
+        return;
+
     m_RewardedQuestsSave[quest_id] = QUEST_DEFAULT_SAVE_TYPE;
+
+    // a server-side flag quest counts as completed, like RewardQuest: criteria (e.g. "Choose an ally" of
+    // A Choice of Allies, #352) and the client's completed-quest bit
+    if (Quest const* quest = sQuestDataStore->GetQuestTemplate(quest_id))
+        UpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_QUEST, quest_id, quest->QuestInfoID);
+    if (uint32 questBit = sDB2Manager.GetQuestUniqueBitFlag(quest_id))
+        SetQuestCompletedBit(questBit, true);
 }
 
 void Player::FailQuest(uint32 questId)

@@ -646,6 +646,23 @@ public:
                 break;
             }
         }
+
+        OfferCallForAllies(player);
+    }
+
+    void OnLogin(Player* player) override
+    {
+        OfferCallForAllies(player);
+    }
+
+    // 7.3.5: "The Call for Allies" (49929 Alliance, 49930 Horde) has no giver; it starts automatically at level 110
+    // and opens the allied race recruitment (#352). CanTakeQuest checks level, race and that it is not taken or done.
+    void OfferCallForAllies(Player* player)
+    {
+        for (uint32 entry : { 49929, 49930 })
+            if (Quest const* quest = sQuestDataStore->GetQuestTemplate(entry))
+                if (player->CanTakeQuest(quest, false) && player->CanAddQuest(quest, false))
+                    player->AddQuestAndCheckCompletion(quest, nullptr);
     }
 
     void AddQuestPlayer(Player* player, uint32 entry)
