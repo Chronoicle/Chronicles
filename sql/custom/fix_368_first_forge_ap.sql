@@ -9,3 +9,12 @@
 UPDATE world.quest_template SET RewardArtifactXP = 100
 WHERE ID IN (39530, 39757, 41062, 41053, 40994, 40225, 40570, 41003, 42765, 41015, 41114, 40731, 41255)
   AND RewardArtifactXP = 0 AND RewardArtifactXPMultiplier = 1 AND RewardArtifactCategoryID = 0;
+
+-- Warlock 40731 has no prerequisite (only RewardNextQuest of 40712/41156), so it could be taken and turned in before
+-- the artifact and the 100 AP would be lost (RewardQuest skips it without an artifact). Offer it only to a Warlock who
+-- holds one of the three artifacts (bags or bank): Scepter of Sargeras 128941, Ulthalesh 128942, Skull of the Man'ari 128943.
+INSERT IGNORE INTO world.conditions (SourceTypeOrReferenceId, SourceGroup, SourceEntry, SourceId, ElseGroup, ConditionTypeOrReference,
+  ConditionTarget, ConditionValue1, ConditionValue2, ConditionValue3, NegativeCondition, ErrorTextId, ScriptName, Comment) VALUES
+(19, 0, 40731, 0, 0, 2, 0, 128941, 1, 1, 0, 0, '', '#368 40731 needs a Warlock artifact: Scepter of Sargeras'),
+(19, 0, 40731, 0, 1, 2, 0, 128942, 1, 1, 0, 0, '', '#368 40731 needs a Warlock artifact: Ulthalesh'),
+(19, 0, 40731, 0, 2, 2, 0, 128943, 1, 1, 0, 0, '', '#368 40731 needs a Warlock artifact: Skull of the Man''ari');

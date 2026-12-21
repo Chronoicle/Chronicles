@@ -710,9 +710,14 @@ public:
         {
             if (target->GetTypeId() == TYPEID_PLAYER)
             {
-                if (!target->ToPlayer()->HasItemCount(128872, 1))
+                if (!target->ToPlayer()->HasItemCount(128872, 1, true))
                 {
-                    target->ToPlayer()->AddItem(128872, 1);
+                    if (!target->ToPlayer()->AddItem(128872, 1))
+                    {
+                        // bags full (AddItem tells the player): this chest is deleted after loot release, so leave a fresh one to try again
+                        go->SummonGameObject(254087, go->GetPositionX(), go->GetPositionY(), go->GetPositionZ(), go->GetOrientation(), 0.0f, 0.0f, 0.0f, 0.0f, DAY);
+                        return;
+                    }
                     target->CastSpell(target, 202040, true);  // on loot
                 }
                 target->ToPlayer()->UpdateAchievementCriteria(CRITERIA_TYPE_SCRIPT_EVENT_2, 48553);
