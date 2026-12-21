@@ -1467,8 +1467,31 @@ void Garrison::CheckBasicRequirements()
         if (!q)
             continue;
 
-        if (uint32 m = sGarrisonMgr.getMissionAtQuestTake(q))
-            AddMission(m);
+        if (_owner->GetQuestStatus(q) != QUEST_STATUS_INCOMPLETE)
+            continue;
+
+        auto heads = sGarrisonMgr.GetMissionChainHeadsAtQuestTake(q);
+        if (!heads)
+            continue;
+
+        // Offer a chain from its first mission, and only while the player holds none of its missions:
+        // RewardMission offers the next one, so the player goes through the chain in order.
+        for (uint32 head : *heads)
+        {
+            bool hasChainMission = false;
+            uint32 steps = 0;
+            for (uint32 m = head; m && !hasChainMission && steps < 50; ++steps) // guard against a looped mission line
+            {
+                if (GarrMissionEntry const* entry = sGarrMissionStore.LookupEntry(m))
+                    hasChainMission = _missionIds[entry->GarrTypeID].count(m) != 0;
+
+                GarrMissionEntry const* next = sGarrisonMgr.GetNextMissionInQuestLine(m);
+                m = next ? next->ID : 0;
+            }
+
+            if (!hasChainMission)
+                AddMission(head);
+        }
     }
 
     switch (_owner->getClass())

@@ -174,7 +174,7 @@ public:
     GarrMissionRewardEntry const* GetMissionRewardByRecID(uint32 missionRecID);
     GarrMissionRewardEntry const* GetMissionOwermaxRewardByRecID(uint32 missionRecID);
 
-    uint32 getMissionAtQuestTake(uint32 quest) const;
+    std::vector<uint32> const* GetMissionChainHeadsAtQuestTake(uint32 quest) const;
 private:
     void InitializeDbIdSequences();
     void LoadPlotFinalizeGOInfo();
@@ -204,7 +204,7 @@ private:
     std::unordered_map<uint32 /*MissionID*/, GarrMissionEntry const* /*nextMission*/> _nextMission;
     std::unordered_map<uint32 /*FollowerID*/, GarrMissionEntry const* /*nextMission*/> _nextMissionByFollower;
 
-    typedef std::unordered_map<uint32 /*questID*/, uint32 /*mission*/> questMissionLink;
+    typedef std::unordered_map<uint32 /*questID*/, std::vector<uint32> /*first mission of each linked chain*/> questMissionLink;
     questMissionLink _quest_mission_link_store;
 
     NpcTradeskillList _garrNpcTradeSkill;

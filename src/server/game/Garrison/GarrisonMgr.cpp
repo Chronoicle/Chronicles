@@ -79,12 +79,12 @@ void GarrisonMgr::Initialize()
     InitializeDbIdSequences();
     LoadMissionsRewards();
     LoadMissionsOwermaxRewards();
-    LoadMissionsQuestLink();
     LoadPlotFinalizeGOInfo();
     LoadFollowerClassSpecAbilities();
     LoadBuildingSpawnNPC();
     LoadBuildingSpawnGo();
     LoadMissionLine();
+    LoadMissionsQuestLink(); // needs the mission lines to find the first mission of each chain
     LoadShipment();
     LoadTradeSkill();
 }
@@ -494,8 +494,32 @@ void GarrisonMgr::LoadMissionsQuestLink()
             TC_LOG_ERROR("sql.sql", "Non-existing quest %u was referenced in `mission_quest_link`.", quest_id);
             continue;
         }
-        _quest_mission_link_store[quest_id] = missionID;
+        _quest_mission_link_store[quest_id].push_back(missionID);
     } while (result->NextRow());
+
+    // A quest can link several missions. A linked mission that follows another linked mission in
+    // garrison_mission_line is offered by Garrison::RewardMission, so keep only the chain heads.
+    for (auto& link : _quest_mission_link_store)
+    {
+        std::vector<uint32>& missions = link.second;
+        std::vector<uint32> heads;
+        for (uint32 missionID : missions)
+        {
+            bool isNext = false;
+            for (uint32 other : missions)
+                if (GarrMissionEntry const* next = GetNextMissionInQuestLine(other))
+                    if (other != missionID && uint32(next->ID) == missionID)
+                        isNext = true;
+
+            if (!isNext)
+                heads.push_back(missionID);
+        }
+
+        if (heads.empty()) // linked missions form a loop: keep one so the quest still gets a mission
+            heads.push_back(missions.front());
+
+        missions.swap(heads);
+    }
 
     TC_LOG_INFO("server.loading", ">> Loaded %u mission rewards in %u.", uint32(_quest_mission_link_store.size()), GetMSTimeDiffToNow(msTime));
 }
@@ -1238,10 +1262,8 @@ uint32 GarrShipment::selectShipment(Player* p) const
     return ShipmentID;
 }
 
-uint32 GarrisonMgr::getMissionAtQuestTake(uint32 quest) const
+std::vector<uint32> const* GarrisonMgr::GetMissionChainHeadsAtQuestTake(uint32 quest) const
 {
-    auto const& itr = _quest_mission_link_store.find(quest);
-    if (itr == _quest_mission_link_store.end())
-        return 0;
-    return itr->second;
+    auto itr = _quest_mission_link_store.find(quest);
+    return itr == _quest_mission_link_store.end() ? nullptr : &itr->second;
 }
