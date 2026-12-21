@@ -388,21 +388,22 @@ GarrMissionRewardEntry::GarrMissionRewardEntry(Field* fields)
 void GarrisonMgr::LoadMissionsRewards()
 {
     //                                                      0          1          2              3              4             5                6                7           8
-    QueryResult result = WorldDatabase.Query("SELECT  `MissionID`, `RewardXP`, `RewardItemID`, `ItemAmount`, `CurrencyID`, `CurrencyValue`, `BonusAbilityID`, `Unknown`, `KillCredit` FROM mission_reward ORDER BY `CurrencyID` DESC");
+    QueryResult result = WorldDatabase.Query("SELECT  `MissionID`, `RewardXP`, `RewardItemID`, `ItemAmount`, `CurrencyID`, `CurrencyValue`, `BonusAbilityID`, `Unknown`, `KillCredit` FROM mission_reward ORDER BY `CurrencyID` DESC, `RewardItemID`");
     if (!result)
     {
         TC_LOG_INFO("server.loading", ">> Loaded 0 mission reward. DB table `mission_reward` is empty.");
         return;
     }
     uint32 msTime = getMSTime();
+    uint32 count = 0;
     do
     {
         auto rew = GarrMissionRewardEntry(result->Fetch());
-        _garrMissionRewardByMissionID[rew.MissionID] = rew;
-
+        _garrMissionRewardsByMissionID[rew.MissionID].push_back(rew);
+        ++count;
     } while (result->NextRow());
 
-    TC_LOG_INFO("server.loading", ">> Loaded %u mission rewards in %u.", uint32(_garrMissionRewardByMissionID.size()), GetMSTimeDiffToNow(msTime));
+    TC_LOG_INFO("server.loading", ">> Loaded %u mission rewards for %u missions in %u.", count, uint32(_garrMissionRewardsByMissionID.size()), GetMSTimeDiffToNow(msTime));
 }
 
 void GarrisonMgr::LoadMissionsOwermaxRewards()
@@ -1042,9 +1043,9 @@ uint32 GarrisonMgr::GetShipmentID(GarrShipment const* shipment)
     return _randShipment[shipment->ContainerID].ShipmentID;
 }
 
-GarrMissionRewardEntry const* GarrisonMgr::GetMissionRewardByRecID(uint32 missionRecID)
+std::vector<GarrMissionRewardEntry> const* GarrisonMgr::GetMissionRewardsByRecID(uint32 missionRecID)
 {
-    return Trinity::Containers::MapGetValuePtr(_garrMissionRewardByMissionID, missionRecID);
+    return Trinity::Containers::MapGetValuePtr(_garrMissionRewardsByMissionID, missionRecID);
 }
 
 GarrMissionRewardEntry const* GarrisonMgr::GetMissionOwermaxRewardByRecID(uint32 missionRecID)

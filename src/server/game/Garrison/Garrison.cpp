@@ -25,6 +25,7 @@
 #include "MiscPackets.h"
 #include "InstanceScript.h"
 #include "LootPackets.h"
+#include "Mail.h"
 #include "DatabaseEnv.h"
 #include "NPCPackets.h"
 #include <G3D/Quat.h>
@@ -329,7 +330,7 @@ bool Garrison::LoadFromDB(PreparedQueryResult const& garrison, PreparedQueryResu
             mission.PacketInfo.State = fields[7].GetUInt32();
             mission.PacketInfo.SuccesChance = fields[8].GetUInt16();
 
-            if (!sGarrisonMgr.GetMissionRewardByRecID(missionRecID))
+            if (!sGarrisonMgr.GetMissionRewardsByRecID(missionRecID))
                 continue;
 
             mission.DbState = DB_STATE_UNCHANGED;
@@ -1651,8 +1652,24 @@ void Garrison::GenerateRandomMission(uint16 count /*=0*/)
                 if (mission->MaxFollowers > _followers[i].size())
                     continue;
 
-                if (!ConditionMgr::IsPlayerMeetingCondition(_owner, mission->PlayerConditionID))
+                ///< Raid missions (type 76) give raid quest start items. The Emerald Nightmare and Nighthold ones carry
+                ///< PlayerCondition 5793 (level 999 in the 7.3.5 client data, never met): skip only that condition and
+                ///< offer every raid mission once MaxFollowers active champions reach the mission item level (#371).
+                bool raidMission = mission->GarrMissionTypeID == GarrisonConst::Mission::CH_TreasureRaid;
+                if (!(raidMission && mission->PlayerConditionID == 5793) && !ConditionMgr::IsPlayerMeetingCondition(_owner, mission->PlayerConditionID))
                     continue;
+
+                if (raidMission)
+                {
+                    uint32 readyChampions = 0;
+                    for (auto const& f : _followers[i])
+                        if (!(f.second.PacketInfo.FollowerStatus & (GarrisonConst::GarrisonFollowerFlags::FOLLOWER_STATUS_TROOP | GarrisonConst::GarrisonFollowerFlags::FOLLOWER_STATUS_INACTIVE))
+                            && (f.second.PacketInfo.ItemLevelWeapon + f.second.PacketInfo.ItemLevelArmor) / 2 >= uint32(mission->TargetItemLevel))
+                            ++readyChampions;
+
+                    if (readyChampions < mission->MaxFollowers)
+                        continue;
+                }
 
                 if (mission->MaxFollowers > GarrisonConst::Globals::MaxFollowerPerMission)
                     continue;
@@ -1706,7 +1723,7 @@ void Garrison::GenerateRandomMission(uint16 count /*=0*/)
                 if (mission->GarrMissionTypeID == GarrisonConst::Mission::Patrol && !GetPlotWithBuildingType(GARR_BTYPE_BARRACKS))
                     continue;
 
-                if (!sGarrisonMgr.GetMissionRewardByRecID(mission->ID))
+                if (!sGarrisonMgr.GetMissionRewardsByRecID(mission->ID))
                     continue;
 
                 AddMission(mission->ID);
@@ -1922,24 +1939,29 @@ void Garrison::SendInfo()
         garrison.CanStartMission.push_back(i.second.PacketInfo.State == MISSION_STATE_AVAILABLE);
         //garrison.ArchivedMissions.push_back(i.second.PacketInfo.RecID);
 
-        //! Now we support only one reward at time. 1 item + 1 cur  + 1 bonusAbility. Is really need more? But this way is really easy.
+        //! Every mission_reward row of the mission is one reward entry (1 item or 1 currency + follower XP + bonusAbility each).
         garrison.MissionRewards.emplace_back();
         auto& list = garrison.MissionRewards.back();
-        list.emplace_back();
-        auto& rew = list.back();
 
-        if (GarrMissionRewardEntry const* entry = sGarrisonMgr.GetMissionRewardByRecID(i.second.PacketInfo.RecID))
+        if (std::vector<GarrMissionRewardEntry> const* entries = sGarrisonMgr.GetMissionRewardsByRecID(i.second.PacketInfo.RecID))
         {
-            rew.FollowerXP = entry->RewardXP;
-            rew.ItemID = entry->RewardItemID;
-            rew.ItemQuantity = entry->ItemAmount;
-            rew.CurrencyID = entry->CurrencyID;
-            rew.CurrencyQuantity = entry->CurrencyValue;
-            rew.BonusAbilityID = entry->BonusAbilityID;   //ToDo: find correct.
-            rew.ItemFileDataID = entry->Unknown;
+            for (GarrMissionRewardEntry const& entry : *entries)
+            {
+                list.emplace_back();
+                auto& rew = list.back();
+                rew.FollowerXP = entry.RewardXP;
+                rew.ItemID = entry.RewardItemID;
+                rew.ItemQuantity = entry.ItemAmount;
+                rew.CurrencyID = entry.CurrencyID;
+                rew.CurrencyQuantity = entry.CurrencyValue;
+                rew.BonusAbilityID = entry.BonusAbilityID;   //ToDo: find correct.
+                rew.ItemFileDataID = entry.Unknown;
+            }
         }
         else
         {
+            list.emplace_back();
+            auto& rew = list.back();
             rew.FollowerXP = 0;
             rew.ItemID = 0;
             rew.ItemQuantity = 0;
@@ -2567,26 +2589,58 @@ void Garrison::RewardMission(uint32 missionRecID, bool owermax/* = false*/)
 
     GenerateRandomMission(1);
 
-    auto missionRewardEntry = owermax ? sGarrisonMgr.GetMissionOwermaxRewardByRecID(missionRecID) : sGarrisonMgr.GetMissionRewardByRecID(missionRecID);
-    if (!missionRewardEntry)
+    std::vector<GarrMissionRewardEntry const*> rewards;
+    if (owermax)
+    {
+        if (GarrMissionRewardEntry const* entry = sGarrisonMgr.GetMissionOwermaxRewardByRecID(missionRecID))
+            rewards.push_back(entry);
+    }
+    else if (std::vector<GarrMissionRewardEntry> const* entries = sGarrisonMgr.GetMissionRewardsByRecID(missionRecID))
+    {
+        for (GarrMissionRewardEntry const& entry : *entries)
+            rewards.push_back(&entry);
+    }
+
+    bool hasItemReward = false;
+    for (GarrMissionRewardEntry const* missionRewardEntry : rewards)
+    {
+        if (missionRewardEntry->HasKillCredit())
+            _owner->KilledMonsterCredit(missionRewardEntry->KillCredit);
+
+        if (missionRewardEntry->HasMoneyReward())
+            _owner->ModifyMoney(missionRewardEntry->CurrencyValue);
+
+        if (missionRewardEntry->HasCurrencyReward())
+            _owner->ModifyCurrency(missionRewardEntry->CurrencyID, missionRewardEntry->CurrencyValue, true);
+
+        if (!missionRewardEntry->HasItemReward())
+            continue;
+
+        hasItemReward = true;
+        ItemPosCountVec dest;
+        InventoryResult storeResult = _owner->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, missionRewardEntry->RewardItemID, missionRewardEntry->ItemAmount);
+        if (storeResult == EQUIP_ERR_OK)
+        {
+            if (Item* item = _owner->StoreNewItem(dest, missionRewardEntry->RewardItemID, true, Item::GenerateItemRandomPropertyId(missionRewardEntry->RewardItemID, _owner->GetLootSpecID())))
+                _owner->SendNewItem(item, missionRewardEntry->ItemAmount, true, false);
+        }
+        else if (storeResult == EQUIP_ERR_INV_FULL)
+        {
+            // Bags full: mail the item, so a mission with several item rewards loses none of them (#371).
+            if (Item* item = Item::CreateItem(missionRewardEntry->RewardItemID, missionRewardEntry->ItemAmount, _owner))
+            {
+                CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+                item->SaveToDB(trans);
+                MailDraft draft("Mission reward", "Your bags were full, so your mission reward was sent here.");
+                draft.AddItem(item);
+                draft.SendMailTo(trans, _owner, MailSender(MAIL_NORMAL, 0, MAIL_STATIONERY_GM), MAIL_CHECK_MASK_COPIED);
+                CharacterDatabase.CommitTransaction(trans);
+            }
+        }
+    }
+
+    if (!hasItemReward)
         return;
-
-    if (missionRewardEntry->HasKillCredit())
-        _owner->KilledMonsterCredit(missionRewardEntry->KillCredit);
-
-    if (missionRewardEntry->HasMoneyReward())
-        _owner->ModifyMoney(missionRewardEntry->CurrencyValue);
-
-    if (missionRewardEntry->HasCurrencyReward())
-        _owner->ModifyCurrency(missionRewardEntry->CurrencyID, missionRewardEntry->CurrencyValue, true);
-
-    if (!missionRewardEntry->HasItemReward())
-        return;
-
-    ItemPosCountVec dest;
-    if (_owner->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, missionRewardEntry->RewardItemID, missionRewardEntry->ItemAmount) == EQUIP_ERR_OK)
-        if (Item* item = _owner->StoreNewItem(dest, missionRewardEntry->RewardItemID, true, Item::GenerateItemRandomPropertyId(missionRewardEntry->RewardItemID, _owner->GetLootSpecID())))
-            _owner->SendNewItem(item, missionRewardEntry->ItemAmount, true, false);
 
     if (auto sYard = GetPlotWithBuildingType(GARR_BTYPE_SALVAGE_YARD))
     {

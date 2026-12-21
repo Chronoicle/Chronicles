@@ -136,6 +136,7 @@ struct GarrMissionRewardEntry
 };
 
 typedef std::unordered_map<uint32 /*missionID*/, GarrMissionRewardEntry> GarrMissionRewardByMissionIDContainer;
+typedef std::unordered_map<uint32 /*missionID*/, std::vector<GarrMissionRewardEntry>> GarrMissionRewardsByMissionIDContainer;
 
 class GarrisonMgr
 {
@@ -171,7 +172,7 @@ public:
 
     GarrShipment const* GetGarrShipment(uint32 entry, ShipmentGetType type, uint8 classID) const;
     uint32 GetShipmentID(GarrShipment const* shipment);
-    GarrMissionRewardEntry const* GetMissionRewardByRecID(uint32 missionRecID);
+    std::vector<GarrMissionRewardEntry> const* GetMissionRewardsByRecID(uint32 missionRecID);
     GarrMissionRewardEntry const* GetMissionOwermaxRewardByRecID(uint32 missionRecID);
 
     std::vector<uint32> const* GetMissionChainHeadsAtQuestTake(uint32 quest) const;
@@ -219,7 +220,7 @@ private:
     uint64 _missionDbIdGenerator = UI64LIT(1);
     uint64 _shipmentDbIdGenerator = UI64LIT(1);
 
-    GarrMissionRewardByMissionIDContainer _garrMissionRewardByMissionID;
+    GarrMissionRewardsByMissionIDContainer _garrMissionRewardsByMissionID;
     GarrMissionRewardByMissionIDContainer _garrMissionOwermaxRewardByMissionID;
 };
 
