@@ -25,6 +25,8 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 | 20 Dec 03:58 | `ce0d016` | Jarvis gossip crash #337 (PR #338, review waived by the owner), Path of Flame #282 (with SQL), aura 270 per caster #329, Warglaives name #219 (SQL) |
 | 20 Dec 05:13 | launcher manifest | Clients on base builds `3b0517b5...` and `363cbcdc...` accepted, two blobs added (#339). Undo: `manifest_before_oldbase_20261220.json` on the VPS |
 | 20 Dec 14:36 | `19663e5` | PvP item scale #278, Contagion #277 (with SQL), Undead Paladin #331 (with SQL; client behaviour untested) |
+| 20 Dec 18:55 | launcher `3da45f46` | New window layout (#343). Undo: `Launcher_prev_before_rework.exe` + `manifest_before_rework.json` on the VPS |
+| 21 Dec 02:04 | client download | Full client served from Cloudflare R2 through a `/client/` redirect, manifest `client` set (#345). Install through the launcher window untested. Undo: `manifest_before_client_20261221.json` on the VPS |
 
 Confirmed in game by the owner: #282, #337, #339. Almost everything else is labelled `live` + `needs-test`.
 

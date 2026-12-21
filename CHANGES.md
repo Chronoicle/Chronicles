@@ -2,6 +2,10 @@
 
 Format: `date — who — what — status — undo`. Core code changes are also git commits in `~/LegionCore`.
 
+## 2026-12-21
+
+- Claude (Christian's lead session) - game download through the launcher switched on 02:04 UTC (owner "switch the download on once the test install passes", #345): the full client (1,676 files, 72.24 GB, build 79b85c44) is in a Cloudflare R2 bucket behind a separate download domain; the patch server's nginx redirects `/client/` there; manifest `client` = `/client/client.json`. No launcher or core change. Tested: full install with the launcher's install code into an empty folder (every file by md5, then update to a2a6f3ec). Not tested: the install through the launcher window. Undo on the VPS: `cp -p /srv/chronicles-cdn/launcher/manifest_before_client_20261221.json /srv/chronicles-cdn/launcher/manifest.json` (nginx backup `/root/nginx_chronicles_before_client_20261221`).
+
 ## 2026-12-20
 
 - Claude (Christian's lead session) - launcher 3da45f46 published 18:55 UTC (owner "Publish the launcher"): new window layout in a Legion look (#343, PR #344), only `ui.html` changed. Tested: test build and self-update from 47400d95 in the lab client. Undo on the VPS: `cp -p /srv/chronicles-cdn/launcher/Launcher_prev_before_rework.exe /srv/chronicles-cdn/launcher/Launcher.exe && cp -p /srv/chronicles-cdn/launcher/manifest_before_rework.json /srv/chronicles-cdn/launcher/manifest.json` (launchers go back when the md5 changes).
