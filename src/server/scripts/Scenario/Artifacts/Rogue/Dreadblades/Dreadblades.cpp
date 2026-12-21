@@ -710,7 +710,7 @@ public:
         {
             if (target->GetTypeId() == TYPEID_PLAYER)
             {
-                if (target->ToPlayer()->HasItemCount(128872, 1))
+                if (!target->ToPlayer()->HasItemCount(128872, 1))
                 {
                     target->ToPlayer()->AddItem(128872, 1);
                     target->CastSpell(target, 202040, true);  // on loot
