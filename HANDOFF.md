@@ -45,7 +45,7 @@ Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), H
 
 | PR | What | State |
 |---|---|---|
-| #380's draft PR | Val'sharah: three quests for Horde (SQL) | Draft, needs review, owner OK and a restart |
+| #383 (draft) | Val'sharah: three quests for Horde (SQL) | Draft, needs review, owner OK and a restart |
 | #297 (draft) | Tool: apply a character snapshot | Draft |
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
 | #242 | Companion: read-only creature lookup | Open |
