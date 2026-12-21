@@ -674,6 +674,10 @@ void WorldSession::HandleChoiceResponse(WorldPackets::Misc::ChoiceResponse& pack
     if (!playerChoiceResponse)
         return;
 
+    // only a response the server offered and the player still qualifies for, and only once (#352)
+    if (!_player->ConsumePlayerChoiceOffer(packet.ChoiceID, packet.ResponseID))
+        return;
+
     if (auto reward = playerChoiceResponse->Reward)
         if (reward.has_value() && reward->SpellID)
             _player->CastSpell(_player, reward->SpellID, true);

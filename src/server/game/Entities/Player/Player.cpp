@@ -19068,8 +19068,17 @@ void Player::AddQuestAndCheckCompletion(Quest const* quest, Object* questGiver)
 {
     AddQuest(quest, questGiver);
 
+    // criteria tree objectives that count quests already done (e.g. a gate quest chosen before this quest was
+    // retaken, #352) are only credited while the quest is in progress: recheck them now, like at login
+    for (QuestObjective const& obj : quest->GetObjectives())
+        if (obj.Type == QUEST_OBJECTIVE_COMPLETE_CRITERIA_TREE)
+        {
+            UpdateAchievementCriteria(CRITERIA_TYPE_COMPLETE_QUEST);
+            break;
+        }
+
 //    for (QuestObjective const& obj : quest->GetObjectives())
-//        if (obj.Type == QUEST_OBJECTIVE_CRITERIA_TREE)
+//        if (obj.Type == QUEST_OBJECTIVE_COMPLETE_CRITERIA_TREE)
 //            if (m_questObjectiveCriteriaMgr->HasCompletedObjective(&obj))
 //                KillCreditCriteriaTreeObjective(obj);
 
@@ -38131,13 +38140,17 @@ void Player::SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId)
     displayPlayerChoice.CloseChoiceFrame = false; //@TODO
     displayPlayerChoice.HideWarboardHeader = playerChoice->HideWarboardHeader;
 
+    // the response handler accepts only a response of this offer, once (#352)
+    m_playerChoiceOffer = choiceId;
+    m_playerChoiceOfferResponses.clear();
+
     for (std::size_t i = 0; i < playerChoice->Responses.size(); ++i)
     {
         auto const& playerChoiceResponseTemplate = playerChoice->Responses[i];
 
-//        if (!sConditionMgr->IsObjectMeetToConditions(this, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, playerChoiceResponseTemplate.ResponseId)))
-//            continue;
-//
+        if (!MeetsPlayerChoiceResponseConditions(playerChoiceResponseTemplate.ResponseId))
+            continue;
+
 //        if (playerChoiceResponseTemplate.Reward)
 //        {
 //            bool rewardNotNeed = false;
@@ -38213,10 +38226,25 @@ void Player::SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId)
             }
 
             displayPlayerChoice.Responses.push_back(playerChoiceResponse);
+            m_playerChoiceOfferResponses.insert(playerChoiceResponseTemplate.ResponseId);
         }
     }
 
     SendDirectMessage(displayPlayerChoice.Write());
+}
+
+bool Player::MeetsPlayerChoiceResponseConditions(int32 responseId)
+{
+    return sConditionMgr->IsObjectMeetToConditions(this, sConditionMgr->GetConditionsForNotGroupedEntry(CONDITION_SOURCE_TYPE_PLAYER_CHOICE_RESPONS, responseId));
+}
+
+bool Player::ConsumePlayerChoiceOffer(int32 choiceId, int32 responseId)
+{
+    bool offered = m_playerChoiceOffer == choiceId && m_playerChoiceOfferResponses.count(responseId);
+    m_playerChoiceOffer = 0;
+    m_playerChoiceOfferResponses.clear();
+    // conditions again: the offer may be stale (quest abandoned or branch done since it was shown)
+    return offered && MeetsPlayerChoiceResponseConditions(responseId);
 }
 
 void Player::_LoadWorldQuestStatus(PreparedQueryResult result)

@@ -3137,6 +3137,10 @@ class TC_GAME_API Player : public Unit, public GridObject<Player>
 
         uint32 SelectArfiactSpellForSpec(uint32 specID);
         void SendDisplayPlayerChoice(ObjectGuid sender, int32 choiceId);
+        bool MeetsPlayerChoiceResponseConditions(int32 responseId);
+        bool ConsumePlayerChoiceOffer(int32 choiceId, int32 responseId);
+        int32 m_playerChoiceOffer = 0;
+        std::set<int32> m_playerChoiceOfferResponses;
 
         Bracket* getBracket(uint8 slot) const;
         std::tuple<uint32, uint32> GetItemDataForRatedQuest(uint32 bracketType);
