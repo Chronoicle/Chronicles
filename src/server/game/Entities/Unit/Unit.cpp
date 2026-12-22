@@ -14340,13 +14340,12 @@ void Unit::ApplySpellImmune(uint32 spellId, uint32 op, uint32 type, bool apply)
 {
     if (apply)
     {
-        for (SpellImmuneList::iterator itr = m_spellImmune[op].begin(); itr != m_spellImmune[op].end(); ++itr)
+        for (SpellImmuneList::iterator itr = m_spellImmune[op].begin(); itr != m_spellImmune[op].end();)
         {
             if (itr->spellId == spellId && itr->type == type)
-            {
-                m_spellImmune[op].erase(itr);
-                itr = m_spellImmune[op].begin();
-            }
+                itr = m_spellImmune[op].erase(itr);
+            else
+                ++itr;
         }
         SpellImmune Immune;
         Immune.spellId = spellId;

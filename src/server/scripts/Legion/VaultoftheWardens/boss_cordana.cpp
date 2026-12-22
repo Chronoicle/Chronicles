@@ -226,7 +226,9 @@ public:
             }
             else if (summon->GetEntry() == 100351) // vengeance
             {
-                // summon->CastSpell(summon, SPELL_INVISE_BY_SHADOWSTEP);
+                // Dungeon journal 12399: "Avatars of Vengeance must be revealed by Elune's Light". Veiled in Shadow
+                // 204461 hides it; the Elune's Light areatrigger 4948 removes it (areatrigger_actions id 4, #335).
+                summon->CastSpell(summon, SPELL_INVISE_BY_SHADOWSTEP, true);
                 me->AddAura(SPELL_VENGEANCE_SHIELD, me);
                 count_vengeance++;
             }
@@ -252,6 +254,7 @@ public:
             if (me->GetDistance(who) < 80.0f && !intro)
             {
                 intro = true;
+                me->SetWalk(true); // she walks in during her intro talk (#335); she runs again from MovementInform 1
                 me->GetMotionMaster()->MovePoint(1, centrPos);
                 me->SetHomePosition(centrPos);
                 DoCast(SPELL_INTRO);
@@ -271,6 +274,7 @@ public:
             switch(id)
             {
                 case 1:
+                    me->SetWalk(false);
                     me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NOT_SELECTABLE | UNIT_FLAG_IMMUNE_TO_PC | UNIT_FLAG_NOT_ATTACKABLE_1);
                     break;
                 case 2:

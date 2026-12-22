@@ -73,8 +73,7 @@ public:
             _Reset();
             me->GetMotionMaster()->MoveTargetedHome();
 
-            if (instance->GetData(DATA_ASHGOLM_SYSTEM) != DONE)
-                instance->SetData(DATA_ASHGOLM_SYSTEM, DONE);  // SetVisible(false)
+            instance->SetData(DATA_ASHGOLM_SYSTEM, DONE);  // SetVisible(false), also for a clicked console that is still channeling
 
             std::list<GameObject*> volcanoList;
             me->GetGameObjectListWithEntryInGrid(volcanoList, GO_ASHGOLM_VOLCANO, 80.0f);
@@ -232,7 +231,10 @@ public:
 
     struct npc_ashgolm_emberAI : public ScriptedAI
     {
-        npc_ashgolm_emberAI(Creature* creature) : ScriptedAI(creature) {}
+        npc_ashgolm_emberAI(Creature* creature) : ScriptedAI(creature)
+        {
+            SetCombatMovement(false); // the root below is lost when a player's root on the Ember expires
+        }
 
         EventMap events;
 
@@ -246,6 +248,9 @@ public:
 
         void IsSummonedBy(Unit* summoner) override
         {
+            // Embers stay where they spawn: they Sear random players and the lava has to pass under them to Fire
+            // them Up (dungeon journal 12665, 12096: "Embers always attack random enemies and cannot be tanked").
+            me->SetControlled(true, UNIT_STATE_ROOT);
             DoCast(me, SPELL_EMBER_SMOLDERING, true);
             events.RescheduleEvent(EVENT_2, 2000);
         }
@@ -316,8 +321,18 @@ public:
             if (instance->GetData(DATA_ASHGOLM_SYSTEM) != SPECIAL)
                 return;
 
-            DoCast(me, SPELL_ACTIVATE_SYSTEM, true);
             instance->SetData(DATA_ASHGOLM_SYSTEM, DONE); // hides all consoles until the next System Security
+            // The clicked console stays, turns to its Freeze Statue (99277, the only target of 195213) and channels
+            // Activate Countermeasures (10 s beam) at it; it hides when the channel ends.
+            me->SetVisible(true);
+            if (Creature* statue = me->FindNearestCreature(99277, 20.0f))
+                me->SetFacingToObject(statue);
+            DoCast(me, SPELL_ACTIVATE_SYSTEM, true);
+            me->AddDelayedEvent(10000, [this]() -> void
+            {
+                if (instance->GetData(DATA_ASHGOLM_SYSTEM) != SPECIAL)
+                    me->SetVisible(false);
+            });
         }
 
         void DoAction(int32 const action) override
@@ -329,10 +344,7 @@ public:
         void SpellHitTarget(Unit* target, const SpellInfo* spell) override
         {
             if (spell->Id == SPELL_ACTIVATE_SYSTEM)
-            {
                 target->CastSpell(target, SPELL_FREEZE_ROOM);
-                me->SetVisible(false);
-            }
         }
 
         void UpdateAI(uint32 diff) override {}
