@@ -1547,8 +1547,10 @@ class spell_elisande_recursion : public SpellScript
         if (auto target = GetHitUnit())
         {
             if (target->IsCreature())
+            {
                 if (Aura* aura = target->GetAura(SPELL_DELPHURIC_BEAM))
                     aura->RefreshDuration();
+            }
             else if (target->IsPlayer())
             {
                 Unit::AuraApplicationMap& appliedAuras = target->GetAppliedAuras();
