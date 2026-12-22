@@ -57,8 +57,13 @@ uint8 const WorldSocket::AuthCheckSeed[16] = { 0xC5, 0xC6, 0x98, 0x95, 0x76, 0x3
 uint8 const WorldSocket::SessionKeySeed[16] = { 0x58, 0xCB, 0xCF, 0x40, 0xFE, 0x2E, 0xCE, 0xA6, 0x5A, 0x90, 0xB8, 0x01, 0x68, 0x6C, 0x28, 0x0B };
 uint8 const WorldSocket::ContinuedSessionSeed[16] = { 0x16, 0xAD, 0x0C, 0xD4, 0x46, 0xF9, 0x4F, 0xB2, 0xEF, 0x7D, 0xEA, 0x2A, 0x17, 0x66, 0x4D, 0x2F };
 
-// A client answers the server's connection initializer within one round trip
-static constexpr Seconds InitializeTimeout(5);
+// A client answers the server's connection initializer within one round trip. Not measured for slow clients, so with room.
+static constexpr Seconds InitializeTimeout(10);
+
+// Anyone can connect and stay silent (port scans), so at most one error line per interval for all sockets together
+static constexpr Seconds InitializeTimeoutLogInterval(10);
+static std::atomic<int64> NextInitializeTimeoutLog(0);
+static std::atomic<uint32> InitializeTimeoutsNotLogged(0);
 
 WorldSocket::WorldSocket(tcp::socket&& socket) : Socket(std::move(socket))
 {
@@ -118,6 +123,9 @@ void WorldSocket::CheckIpCallback(PreparedQueryResult result)
 void WorldSocket::InitializeHandler(boost::system::error_code const& error, std::size_t transferedBytes)
 {
     TC_LOG_TRACE("network", "WorldSocket::InitializeHandler: called");
+
+    if (!IsOpen()) // timed out in Update, which ended this read
+        return;
 
     if (error)
     {
@@ -234,8 +242,18 @@ bool WorldSocket::Update()
     // wait: a client that reports it with CMSG_CONNECT_TO_FAILED gets a new connection from HandleConnectToFailed.
     if (_initializeDeadline != TimePoint() && std::chrono::steady_clock::now() >= _initializeDeadline)
     {
-        TC_LOG_ERROR("network", "WorldSocket::Update: no connection initializer from client %s:%u within " SZFMTD " s, closing",
-            GetRemoteIpAddress().to_string().c_str(), uint32(GetRemotePort()), std::size_t(InitializeTimeout.count()));
+        int64 now = std::chrono::duration_cast<Seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        int64 nextLog = NextInitializeTimeoutLog;
+        if (now >= nextLog && NextInitializeTimeoutLog.compare_exchange_strong(nextLog, now + InitializeTimeoutLogInterval.count()))
+            TC_LOG_ERROR("network", "WorldSocket::Update: no connection initializer from client %s:%u within %u s, closing (%u more since the last line)",
+                GetRemoteIpAddress().to_string().c_str(), uint32(GetRemotePort()), uint32(InitializeTimeout.count()), InitializeTimeoutsNotLogged.exchange(0));
+        else
+            ++InitializeTimeoutsNotLogged;
+
+        // Closing only shuts down our sending side. The pending read keeps this socket alive until the client answers,
+        // which a silent client never does, so end the read here. NetworkThread closes the socket on return.
+        boost::system::error_code ignored;
+        underlying_stream().cancel(ignored);
         return false;
     }
 
