@@ -1849,10 +1849,8 @@ class spell_telarn_call_of_night_filter : public SpellScript
             }
         }
 
-        if (rangeList.empty()) // no ranged damage dealer left: pick from all players, not everybody at once
-            for (auto const& target : targets)
-                if (target->IsPlayer())
-                    rangeList.push_back(target);
+        if (rangeList.empty())
+            return;
 
         if (rangeList.size() > 1 && targets.size() <= 10)
         {
