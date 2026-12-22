@@ -33,6 +33,7 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 | 22 Dec 13:53 | launcher manifest | ChroniclesShop addon for every player (#64). Undo: `manifest_before_shop_20261222.json` on the VPS |
 | 22 Dec 15:59 | `d9eb00e` | Discord bug reports #398 to #402 and #405 to #407 (PRs #410 #412 #413 #414 #416 #417 #418), seven SQL fixes |
 | 22 Dec 19:39 | `fc195c2` | Stuck loading screen #103 #404 (PR #378), Premium Helper #422 (PR #423), hotfix rows for three test mounts #424 (PR #425) |
+| 22 Dec 22:13 | `fc195c2` | Same binary; 651 more mounts #424 (PR #429, SQL) |
 
 Still open from the Discord reports: #403 (`needs-info`), 26205 in #405, and the follow-ups #411, #415, #419 and #420. The suggestions #408 and #409 wait for the owner. Quests 27670 and 24469 are closed for now by the owner until a player reports them again.
 
@@ -49,6 +50,8 @@ Val'sharah (#380): Tyrande 102938 and Elothir 92783 are not missing. They ride 1
 Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
 
 ## Mounts from later expansions (#424)
+
+Live since 22 Dec 22:13 UTC: launcher build f4054c29 with the models of 654 mounts, the server rows (`fix_424_all_mounts.sql`) and 655 shop products (`fix_424_shop_mounts.sql`). The Brutosaur was seen working in game on the new build; the 651 others still need a test in game. Rules for the next port: (1) the client drops a local index file with more than about 60,000 entries, so check a new build again after the game has been started; only a few thousand files still fit. (2) The core sizes tables by the highest row ID, so give new hotfix rows low free IDs, but keep the highest SpellEffect ID above the highest spell ID. (3) `hotfix_data` must stay below 8,190 rows (6,084 after this): the client asks for all of them in one packet and the server refuses packets of 64 KB.
 
 The uwow client holds 714 mounts that the stock client lacks, already in the Legion model format. Three are being tested: Ivory Cloud Serpent (spell 315014), Mighty Caravan Brutosaur (264058), Alunira (447213). Their server rows are live. The models are only in `E:\Chronicles-Lab\MountTest` on the owner's PC, so do not teach these mounts to players before a client update ships them. Scripts: `Documents\Codex\mount-port-20261222`.
 
