@@ -332,12 +332,9 @@ class spell_atbt_soulburn : public AuraScript
 
         std::list<Player*> players;
         target->GetPlayerListInGrid(players, 8.0f);
-        players.remove_if([](Player* player)
+        players.remove_if([target](Player* player)
         {
-            if (!player) 
-                return true;
-        
-            return !player->HasAura(253600);
+            return !player || player == target || !player->IsAlive() || player->HasAura(253600);
         });
         Trinity::Containers::RandomResizeList(players, 5);
         for (Player* player : players)
