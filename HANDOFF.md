@@ -39,7 +39,9 @@ Second batch (#367 to #371, PRs #372 to #376) went live 2026-12-21 22:35 UTC.
 
 Val'sharah (#380): Tyrande 102938 and Elothir 92783 are not missing. They ride 103001 and 97052 through `vehicle_template_accessory`, which the audit did not read, so do not spawn them. Check that table before calling any NPC unspawned. The real break, three quests Horde could not take, is fixed in `fix_380_valsharah_horde_quests.sql` (not applied yet), and `fix_380_elothir_position.sql` puts Elothir on the ground (not applied yet).
 
-Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
+Argus: 47883 "The Longest Vigil" is not blocked in the data or the code (checked 2026-12-22, not yet played), so do not write a fix. While the quest is active, Deactivated Conservatory Vigilant 124799 stands at Quoram's spot (phase 1035). Clicking it casts 247481, which starts `event_scripts` 59088: a conversation, then the credit for 124070 after 25 seconds. The audit did not read `event_scripts`. The other Argus blocker, 47992 "Dawn of Justice", was fixed with #367.
+
+Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
 
 ## Open pull requests
 
