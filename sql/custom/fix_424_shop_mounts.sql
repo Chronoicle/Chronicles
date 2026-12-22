@@ -355,7 +355,7 @@ INSERT INTO auth.donate_products (id, category, sort, name, type, param1, param2
 (13735, 1206, 36, 'Battle-Hardened Aquilon', 4, 343550, 0, '', 875, 0, 1),
 (13736, 1206, 37, 'Battlefield Swarmer', 4, 353885, 0, '', 875, 0, 1),
 (13737, 1206, 38, 'Black Rook Blood Drinker', 4, 320031, 0, '', 875, 0, 1),
-(13738, 1206, 39, 'Black Serpent of N''Zoth', 4, 1905182, 0, '', 875, 0, 1),
+(13738, 1206, 39, 'Black Serpent of N''Zoth', 4, 905182, 0, '', 875, 0, 1),
 (13739, 1206, 40, 'Blazing Royal Fire Hawk', 4, 1216542, 0, '', 875, 0, 1),
 (13740, 1206, 41, 'Bloodgorged Hunter', 4, 288720, 0, '', 875, 0, 1),
 (13741, 1206, 42, 'Bloodthirsty Dreadwing', 4, 288714, 0, '', 875, 0, 1),
