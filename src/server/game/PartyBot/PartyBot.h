@@ -105,7 +105,7 @@ protected:                              // the quest-test bot (QuestBotAI) fight
     bool WaitForThreat(Player* leader, Unit* target);                // DPS: the tank's threat lead
     void TankStance();                                    // tanks: threat passive, Bear Form
     // quest bot and dungeon run (QuestBotAI::UseObject's / TakeQuestLoot's pattern, for any bot as user / looter)
-    static bool UseGameObject(Player* user, GameObject* go);
+    static bool UseGameObject(Player* user, GameObject* go, bool* direct = nullptr);    // direct: looted without the opening spell
     static std::vector<uint32> LootQuestItems(Player* looter, ObjectGuid guid, Loot* loot, std::function<bool(uint32)> const& wanted);
 
     ObjectGuid _leaderGuid;

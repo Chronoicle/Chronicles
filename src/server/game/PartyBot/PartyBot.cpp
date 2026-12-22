@@ -880,7 +880,7 @@ bool PartyBotAI::WalkTo(Position const& pos)
 
 // user uses the object as a client does (CMSG_GAME_OBJ_USE: goobers, buttons, quest objects: scripts and credit).
 // True: its loot is open for user (LootQuestItems takes it)
-bool PartyBotAI::UseGameObject(Player* user, GameObject* go)
+bool PartyBotAI::UseGameObject(Player* user, GameObject* go, bool* direct /*= nullptr*/)
 {
     WorldPacket data(CMSG_GAME_OBJ_USE);
     WorldPackets::GameObject::GameObjectUse packet(std::move(data));
@@ -891,7 +891,11 @@ bool PartyBotAI::UseGameObject(Player* user, GameObject* go)
     // ponytail: looted directly instead, so a chest's triggered event and linked trap do not fire; cast the lock's
     // open spell here if a quest turns out to depend on them
     if (user->GetLootGUID() != go->GetGUID() && go->GetGOInfo()->GetLootId())
+    {
         user->SendLoot(go->GetGUID(), LOOT_CORPSE);
+        if (direct)
+            *direct = true;
+    }
     return user->GetLootGUID() == go->GetGUID();
 }
 
@@ -1457,7 +1461,7 @@ std::string PartyBotMgr::StartQuestTestBot(Player* gm, uint8 race, uint8 cls, ui
     uint32 accountId = 0;
     ObjectGuid oldGuid;
     if (QueryResult result = CharacterDatabase.PQuery("SELECT c.guid, c.account, c.name FROM characters c LEFT JOIN partybot_characters p ON p.guid = c.guid "
-        "WHERE p.guid IS NULL AND c.name LIKE 'Qt%%' AND c.race = %u AND c.class = %u", race, cls))
+        "WHERE p.guid IS NULL AND c.name LIKE 'Qt%%' AND c.online = 0 AND c.race = %u AND c.class = %u", race, cls))
         do
         {
             ObjectGuid candidate = ObjectGuid::Create<HighGuid::Player>((*result)[0].GetUInt64());

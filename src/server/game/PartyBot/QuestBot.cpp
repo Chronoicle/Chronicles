@@ -998,8 +998,13 @@ void QuestBotAI::UseObject(GameObject* go)
         return;
 
     uint32 entry = go->GetEntry();
-    if (UseGameObject(me, go))
+    bool direct = false;
+    if (UseGameObject(me, go, &direct))
+    {
+        if (direct)
+            LootedDirectly(entry);
         TakeQuestLoot(go->GetGUID(), &go->loot);
+    }
     TC_LOG_INFO("server.questbot", "QUESTBOT event=use bot=%s quest=%u object=%u", _name.c_str(), QuestId(), entry);
 }
 

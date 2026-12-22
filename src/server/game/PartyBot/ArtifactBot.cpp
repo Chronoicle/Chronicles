@@ -8,8 +8,10 @@
  *
  * DONE: the bot took, played and turned in the quest with what a client can do (the client's packet handlers).
  * ASSISTED: finished, but the bot had to be helped, and the detail says how (quest given or rewarded without its NPC, a
- * jump to a place it could not walk to, a teleport out of a scenario or into a class hall). STUCK: an objective stayed open. The bot then completes the quest by itself and goes on, so
- * one broken quest does not hide the ones after it. ASSISTED and STUCK are leads to check, not proven bugs.
+ * jump to a place it could not walk to, a teleport out of a scenario or into a class hall, an object looted without its
+ * opening spell, all the triggers of a scene with several). STUCK: an objective stayed open. The bot then completes the
+ * quest by itself and goes on, so one broken quest does not hide the ones after it; "untried" in the detail counts the
+ * places it left out (MaxPlaces). ASSISTED and STUCK are leads to check, not proven bugs.
  *
  * How it finds out what to do: for the open objective it collects everything that can give the credit (the creature or
  * object itself, SmartAI kill credits and spells, spell clicks, event objects), goes there and tries what a player can:
@@ -417,6 +419,7 @@ public:
 protected:
     // its health is kept full: never against players, their pets or other bots
     bool MayFight(Unit* target) const override { return !target->IsControlledByPlayer(); }
+    void LootedDirectly(uint32 object) override { Assist("looted object " + std::to_string(object) + " without its opening spell"); }
 
 private:
     // what a client does by itself
@@ -480,6 +483,7 @@ private:
     std::set<uint32> _creatures, _objects;      // what can give the open objective's credit, or the quest's giver / ender
     std::vector<Place> _places;                 // where that is
     uint32 _placeIndex = 0;
+    uint32 _placesCut = 0;                      // left out of them by MaxPlaces
     uint32 _sourcesMap = 0;                     // the map AddMapSources last looked at
     std::set<uint32> _areaMaps;                 // maps whose quest areas are among the places
     Position _jumpedTo;                         // the last teleport of GoTo, until it arrives somewhere
@@ -650,6 +654,8 @@ void ArtifactBotAI::PlayScenes()
             for (SceneTriggerEvent const& trigger : *triggers)
                 if (!trigger.Event.empty() && trigger.Event != "complete")      // the end below sends that one
                     events.insert(trigger.Event);
+        if (events.size() > 1)              // a client sends the ones of the branch it plays
+            Assist("sent all " + std::to_string(events.size()) + " triggers of scene " + std::to_string(scene.second));
         for (std::string const& event : events)
         {
             WorldPacket data(CMSG_SCENE_TRIGGER_EVENT);
@@ -951,6 +957,8 @@ void ArtifactBotAI::Assist(std::string const& how)
 void ArtifactBotAI::Stuck(std::string const& why)
 {
     std::string sources = " sources=" + std::to_string(_creatures.size()) + "+" + std::to_string(_objects.size()) + " places=" + std::to_string(_places.size());
+    if (_placesCut)
+        sources += " untried=" + std::to_string(_placesCut);
     if (_scenarioStep)
         sources += " scenario=" + std::to_string(me->GetScenarioId()) + " step=" + std::to_string(_scenarioStep - 1);
     Assist(why + sources);
@@ -1384,12 +1392,14 @@ std::vector<Place> ArtifactBotAI::PlacesOf(std::set<uint32> const& creatures, st
     std::stable_partition(maps.begin(), maps.end(), [this](uint32 map) { return map == me->GetMapId(); });
 
     std::vector<Place> places;
+    _placesCut = 0;
     for (uint32 map : maps)
     {
         std::vector<Place>& here = found[map];
         if (map == me->GetMapId())
             std::stable_sort(here.begin(), here.end(), [this](Place const& a, Place const& b) { return me->GetExactDist(a.Pos) < me->GetExactDist(b.Pos); });
         places.insert(places.end(), here.begin(), here.begin() + std::min(here.size(), MaxPlaces));
+        _placesCut += uint32(here.size() - std::min(here.size(), MaxPlaces));
     }
     return places;
 }
