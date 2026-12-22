@@ -6,8 +6,9 @@
   bot.py changelog FILE    posts FILE to #changelog ("-" = stdin)
 
 .env next to this file (chmod 600): DISCORD_TOKEN, GITHUB_TOKEN (fine-grained, this repository only, Issues read and write).
-A reply to a report, or more messages from its author within 10 minutes, become comments on its issue. state.json keeps
-the place in each channel, so messages sent while the bot was down are picked up later.
+A reply to a report becomes a comment on its issue, and so does a short message from its author within 10 minutes. Longer
+ones are new reports: players often post several bugs in a row. state.json keeps the place in each channel, so messages
+sent while the bot was down are picked up later.
 ponytail: polls instead of holding a gateway connection, so the bot looks offline and edited messages are not followed.
 """
 import json, os, sys, time, urllib.error, urllib.request
@@ -15,7 +16,7 @@ import json, os, sys, time, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUILD, REPO = "1552349612726161459", "Chronoicle/Chronicles"
 LABELS = {"bug-reports": "bug", "suggestions": "suggestion"}
-SAME_REPORT = 600   # seconds in which an author's next message belongs to their last report
+SAME_REPORT = 600, 60   # an author's next message within this many seconds and shorter than this belongs to their last report
 
 
 def env():
@@ -65,13 +66,14 @@ def handle(m, channel, label, state):
     author = channel + ":" + m["author"]["id"]
     parent = (m.get("message_reference") or {}).get("message_id") if m["type"] == 19 else None
     last = state["last"].get(author)
+    size = len(m["content"].strip())
     if parent:
         issue = state["issues"].get(parent)     # a reply to something that is no report is conversation
     else:
-        issue = last[0] if last and sent(m) - last[1] < SAME_REPORT else None
+        issue = last[0] if last and sent(m) - last[1] < SAME_REPORT[0] and size < SAME_REPORT[1] else None
     if issue:
         github("/issues/%d/comments" % issue, {"body": text_of(m, channel)})
-    elif parent or (len(m["content"].strip()) < 15 and not m["attachments"]):
+    elif parent or (size < 15 and not m["attachments"]):
         return None
     else:
         title = (m["content"].strip().splitlines() or ["(attachment only)"])[0].replace("@", "@\u200b")
