@@ -916,6 +916,10 @@ class spell_monk_remove_zen_flight : public SpellScriptLoader
         
                     if (Player* _player = GetCaster()->ToPlayer())
                     {
+                        // location not known yet (transfer, login): keep Zen Flight, like Unit::UpdateMount
+                        if (_player->IsBeingTeleported() || !_player->GetCurrentZoneID() || !_player->GetCurrentAreaID())
+                            return;
+
                         bool canFly = !_player->GetMap()->IsDungeon() && !_player->GetMap()->IsBattlegroundOrArena();
 
                         switch (_player->GetMapId())

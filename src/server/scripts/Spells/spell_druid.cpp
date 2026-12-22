@@ -1084,6 +1084,10 @@ class spell_dru_travel_form : public SpellScriptLoader
                         return;
                     if (Player* caster = GetCaster()->ToPlayer())
                     {
+                        // location not known yet (transfer, login): keep the current form, like Unit::UpdateMount
+                        if (caster->IsBeingTeleported() || !caster->GetCurrentZoneID() || !caster->GetCurrentAreaID())
+                            return;
+
                         if (caster->IsInWater())
                         {
                             if (!water)
@@ -1160,6 +1164,9 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     if (fly)
                                     {
                                         fly = false;
+                                        // grounded in the air (no-fly area): Parachute, as Zen Flight does, so the fall does not kill
+                                        if (caster->IsFlying())
+                                            caster->CastSpell(caster, 54649, true);
                                         caster->RemoveAurasDueToSpell(40120);
                                     }
                                     caster->CastSpell(caster, 165961, true);
