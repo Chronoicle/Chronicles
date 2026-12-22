@@ -4,6 +4,8 @@ Format: `date — who — what — status — undo`. Core code changes are also 
 
 ## 2026-12-22
 
+- Claude (Christian's lead session) - launcher manifest 13:53 UTC (owner "publish it through the launcher"): ChroniclesShop addon added to the manifest's `files` (#64). Undo on the VPS: `cp -p /srv/chronicles-cdn/launcher/manifest_before_shop_20261222.json /srv/chronicles-cdn/launcher/manifest.json` (addon files already downloaded stay with the players).
+- Claude (Christian's lead session) - restart 13:52 UTC (owner "yes restart now", 1 online): `main` at c0e9fc5. Vault of the Wardens #335 (PR #390), shop sale price #64 (PR #391), raid and dungeon bosses #249 (PR #392), classes #249 (PR #393), creature damage and health #248 #300 (PR #394), SQL for all but PR #392. Backup `chronicles-20261222T1352Z.sql.gz`. Not tested in game. Undo: `worldserver.bak-c0e9fc5-20261222-1352` plus the matching `undo_*` files; `undo_64_shop_old_token.sql` only after the old binary runs.
 - Claude (Christian's lead session) - SQL 12:03 UTC (owner "yes load it without discount"): `fix_64_uwow_catalogue.sql` (#64, #216): uwow's shop catalogue at normal prices, 3,391 products in 53 categories. No restart, the shop stays closed to players. Backup `chronicles-20261222T1203Z.sql.gz`. Not tested in game. Undo: `undo_64_uwow_catalogue.sql`.
 
 ## 2026-12-21

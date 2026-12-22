@@ -1,18 +1,18 @@
 # Handoff: current state (update at the end of every task)
 
-Last updated: 2026-12-20 14:30 UTC by Claude (Christian's lead session in Orca).
+Last updated: 2026-12-22 14:00 UTC by Claude (Christian's lead session in Orca).
 
 History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-until-2026-11-03.md`. It is useful for how a fix was made, not for what is live: the world database was rebuilt in December 2026 (see `AGENTS.md`, "Database notes").
 
 ## Where we are
 
 - **One public realm, "Chronicles"**, at `chronicles-wow.com` since 2026-12-16: Gigahost gateway, then the homelab VM. Server map and access are in `AGENTS.md`.
-- **The live worldserver is `main` at ea6f270**, deployed 2026-12-21 22:35 UTC (owner: "restart now"). Binary sha256 `a3d9564e30b01fa3...`, homelab build `~/chronicles-build/build-ea6f270`. Rollback binary `/opt/chronicles/bin/worldserver.bak-ea6f270-20261221-2235` (that is `586ee2a`).
+- **The live worldserver is `main` at c0e9fc5**, deployed 2026-12-22 13:52 UTC (owner: "yes restart now"). Binary sha256 `e536905610ee37ce...`, homelab build `~/chronicles-build/build-c0e9fc5`. Rollback binary `/opt/chronicles/bin/worldserver.bak-c0e9fc5-20261222-1352` (that is `a6a6eb9`, live before since 2026-12-22 02:19 UTC).
 - **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244).
 - The deploy lock is `/opt/chronicles/DEPLOY.lock` (PR #305). None is held.
 - Every deploy has a `Live:` comment on its issues with sha256, backup, checks and undo. `CHANGES.md` has one line per deploy.
 
-## Deploys of 2026-12-19 to 2026-12-21 (UTC)
+## Deploys of 2026-12-19 to 2026-12-22 (UTC)
 
 | When | Build | What went live |
 |---|---|---|
@@ -28,6 +28,9 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 | 21 Dec 15:54 | same | SQL: DK start `spell_area` rows #347 |
 | 21 Dec 22:35 | `ea6f270` | #367 #368 #369 #370 #371 (PRs #372 to #376), four SQL fixes incl. the `mission_reward` key change |
 | 21 Dec 21:42 | `586ee2a` | #349 #351 #352 #355 #356 #358 #359 #360 (PRs #353 #354 #357 #361 #363 #364 #365 #366), seven SQL fixes |
+| 22 Dec 12:03 | `a6a6eb9` | SQL only: shop catalogue #64 #216 |
+| 22 Dec 13:52 | `c0e9fc5` | PRs #390 to #394 (#335, #64, #249, #248, #300), ten SQL fixes |
+| 22 Dec 13:53 | launcher manifest | ChroniclesShop addon for every player (#64). Undo: `manifest_before_shop_20261222.json` on the VPS |
 
 Confirmed in game by the owner: #282, #337, #339. Almost everything else is labelled `live` + `needs-test`.
 
@@ -81,7 +84,7 @@ Confirmed and not started: #275 spell charges ignore haste while recharging (nee
 
 ## Open from the move (content the rebuilt database lost)
 
-- #216 shop: uwow's catalogue is live since 2026-12-22 at normal prices (3,391 products, `fix_64_uwow_catalogue.sql`), but the shop stays closed (`Shop.OpenToPlayers = 0`, GM accounts only). Not in it: uwow's custom items, 67 morphs, auras, vote rewards, guild rename and prestige services, artifact levels (uwow's price unknown). The window follows uwow's four layouts since #64 (from the owner's recording of 2026-12-22). `sql/custom/fix_64_shop_old_token.sql` adds `auth.donate_products.old_token` (normal price while on sale) and must run before a worldserver build with this change starts. The addon ships through the launcher manifest. Not tested in game yet.
+- #216 shop: uwow's catalogue is live since 2026-12-22 at normal prices (3,391 products, `fix_64_uwow_catalogue.sql`), but the shop stays closed (`Shop.OpenToPlayers = 0`, GM accounts only). Not in it: uwow's custom items, 67 morphs, auras, vote rewards, guild rename and prestige services, artifact levels (uwow's price unknown). The window follows uwow's four layouts since #64 (from the owner's recording of 2026-12-22). `auth.donate_products.old_token` (normal price while on sale) and the new addon are live. Not tested in game yet.
 - #217 party bots: command registrations and test roster to verify.
 - #215 auction house bot: market price table empty.
 - #218 arena: `.challenge` registration to verify.
