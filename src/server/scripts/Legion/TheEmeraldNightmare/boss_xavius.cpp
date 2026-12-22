@@ -238,8 +238,7 @@ struct boss_xavius : public BossAI
 
     void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType dmgType) override
     {
-        Player* owner = attacker->GetCharmerOrOwnerPlayerOrPlayerItself();
-        if (!owner || !owner->HasAura(SPELL_NIGHTMARE_TORMENT_ALT_POWER))
+        if (!attacker->HasAura(SPELL_NIGHTMARE_TORMENT_ALT_POWER))
         {
             damage = 0;
             return;
