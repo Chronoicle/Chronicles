@@ -4109,6 +4109,7 @@ bool SpellInfo::DontCheckDistance() const
         case 184709:
         case 201364:
         case 201363:
+        case 146739: // Corruption from Seed of Corruption / Cataclysm: the victim may be far from the warlock (#249)
             return true;
         default:
             break;
