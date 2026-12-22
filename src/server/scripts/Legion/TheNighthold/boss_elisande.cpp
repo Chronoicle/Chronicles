@@ -1557,16 +1557,8 @@ class spell_elisande_recursion : public SpellScript
                 for (Unit::AuraApplicationMap::iterator iter = appliedAuras.begin(); iter != appliedAuras.end(); ++iter)
                 {
                     if (auto aura = iter->second->GetBase())
-                    {
-                        for (auto auraEffect : aura->GetAuraEffects())
-                        {
-                            if (auraEffect->GetAuraType() == SPELL_AURA_PERIODIC_DAMAGE)
-                            {
-                                aura->RefreshDuration();
-                                continue;
-                            }
-                        }
-                    }
+                        if (aura->HasEffectType(SPELL_AURA_PERIODIC_DAMAGE))
+                            aura->RefreshDuration();
                 }
             }
         }
