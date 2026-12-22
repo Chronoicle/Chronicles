@@ -181,6 +181,7 @@ private:
     std::shared_ptr<PartyBotSession> StartDungeonBot(ObjectGuid guid, ObjectGuid tankGuid, uint8 role);
 
     std::mutex _lock;
+    std::mutex _startLock;              // one quest or artifact test bot is made at a time; taken before _lock, never after it
     std::vector<std::weak_ptr<PartyBotSession>> _bots;
     std::set<uint32> _usedAccounts;     // bot accounts given a character this run (the character save is asynchronous)
     std::once_flag _spellsLoaded;
@@ -194,6 +195,8 @@ PlayerAI* NewQuestBotAI(Player* bot, ObjectGuid gmGuid, uint8 maxLevel);
 
 // ArtifactBot.cpp (#430): the AI of an artifact-questline bot
 PlayerAI* NewArtifactBotAI(Player* bot, ObjectGuid gmGuid, uint32 specId);
+// once at server start, after SmartAI and before the maps start: reads the spawn lists while nothing else changes them
+TC_GAME_API void LoadArtifactBotData();
 
 // ---- B (DungeonBotAI.cpp, #140): the tank's AI in a dungeon run. The four others keep PartyBotAI with the tank as leader.
 PlayerAI* NewDungeonLeaderAI(Player* tank, uint32 runId);

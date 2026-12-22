@@ -8,13 +8,13 @@
  *
  * DONE: the bot took, played and turned in the quest with what a client can do (the client's packet handlers).
  * ASSISTED: finished, but the bot had to be helped, and the detail says how (quest given or rewarded without its NPC, a
- * jump inside a scenario). STUCK: an objective stayed open. The bot then completes the quest by itself and goes on, so
+ * jump to a place it could not walk to, a teleport out of a scenario or into a class hall). STUCK: an objective stayed open. The bot then completes the quest by itself and goes on, so
  * one broken quest does not hide the ones after it. ASSISTED and STUCK are leads to check, not proven bugs.
  *
  * How it finds out what to do: for the open objective it collects everything that can give the credit (the creature or
  * object itself, SmartAI kill credits and spells, spell clicks, event objects), goes there and tries what a player can:
  * attack, click, talk, use the quest item. In a scenario it also walks to every spawn of the map and tries the same.
- * Travel between places outside scenarios is a teleport: roads and flights are not under test.
+ * Far travel between places outside scenarios is a teleport: roads and flights are not under test.
  */
 #include "QuestBot.h"
 #include "ArtifactPackets.h"
@@ -43,7 +43,6 @@
 #include "SpellMgr.h"
 #include "SpellPackets.h"
 #include <algorithm>
-#include <mutex>
 
 namespace
 {
@@ -62,6 +61,7 @@ namespace
     uint32 const BrokenIsles = 1220;
     // where the quests outside scenarios play: continents, Deepholm, and the class halls with a map of their own
     std::vector<uint32> const WorldMaps = { 0, 1, 571, 646, 870, 1107, BrokenIsles, 1469, 1479, 1502, 1512, 1513, 1514, 1519, 1540 };
+    std::set<uint32> const OpenMaps = { 0, 1, 571, 646, 870, BrokenIsles };     // the ones a player simply travels to
     // criteria trees "buy an artifact trait" (criteria type 191), one per class
     std::set<int32> const TraitCriteria = { 45896, 46331, 46403, 46473, 46595, 46763, 46798, 46833, 46840, 46860, 47008, 53142 };
     size_t const MaxPlaces = 15;                                         // per map
@@ -205,6 +205,7 @@ namespace
         uint32 Entry;
         uint32 Map;
         Position Pos;
+        uint64 Modes = 1;               // the map's difficulties it spawns in
     };
 
     // the kill credits a spell gives
@@ -250,15 +251,20 @@ namespace
             }
     }
 
-    // who starts the routes' quests and who can give their kill credits, over all templates (also the ones only scripts
-    // summon). Built once, at the first artifact test: a scan per quest would hold up the map thread every time
-    struct RouteIndex
+    // What the bots know about the world: who starts the routes' quests, who can give their kill credits (over all
+    // templates, also the ones only scripts summon), and where things spawn. Filled once at server start by
+    // LoadArtifactBotData, before any map runs, and never changed after that: the bots read it on the map threads without a
+    // lock. ObjectMgr's own spawn lists must not be read there, game events and pools change them on other threads
+    struct BotData
     {
-        std::map<uint32, std::set<uint32>> CreatureStarters, ObjectStarters;    // quest -> entries
-        std::map<int32, std::set<uint32>> CreatureCredits, ObjectCredits;       // credit -> entries
+        std::map<uint32, std::set<uint32>> CreatureStarters, ObjectStarters;            // quest -> entries
+        std::map<int32, std::set<uint32>> CreatureCredits, ObjectCredits, EventCredits; // credit -> entries
+        std::map<std::pair<PlaceKind, uint32>, std::vector<Place>> World;               // entry -> its spawns on WorldMaps
+        std::map<uint32, std::vector<Place>> Instances;                                 // dungeon, raid and scenario maps
     };
+    BotData Data;
 
-    RouteIndex BuildRouteIndex()
+    void LoadRoutes()
     {
         std::set<uint32> quests;
         for (ClassRoute const& cls : Routes)
@@ -275,14 +281,13 @@ namespace
                     if (objective.Type == QUEST_OBJECTIVE_MONSTER || objective.Type == QUEST_OBJECTIVE_TALKTO)
                         wanted.insert(objective.ObjectID);
 
-        RouteIndex index;
         std::set<int32> credits;
         for (auto const& itr : *sObjectMgr->GetCreatureTemplates())
         {
             QuestRelationBounds starts = sQuestDataStore->GetCreatureQuestRelationBounds(itr.first);
             for (auto quest = starts.first; quest != starts.second; ++quest)
                 if (quests.count(quest->second))
-                    index.CreatureStarters[quest->second].insert(itr.first);
+                    Data.CreatureStarters[quest->second].insert(itr.first);
 
             credits = { int32(itr.first) };
             for (uint32 credit : itr.second.KillCredit)
@@ -293,14 +298,14 @@ namespace
             ScriptCredits(itr.first, SMART_SCRIPT_TYPE_CREATURE, credits);
             for (int32 credit : credits)
                 if (wanted.count(credit))
-                    index.CreatureCredits[credit].insert(itr.first);
+                    Data.CreatureCredits[credit].insert(itr.first);
         }
         for (auto const& itr : *sObjectMgr->GetGameObjectTemplates())
         {
             QuestRelationBounds starts = sQuestDataStore->GetGOQuestRelationBounds(itr.first);
             for (auto quest = starts.first; quest != starts.second; ++quest)
                 if (quests.count(quest->second))
-                    index.ObjectStarters[quest->second].insert(itr.first);
+                    Data.ObjectStarters[quest->second].insert(itr.first);
 
             credits.clear();
             if (itr.second.type == GAMEOBJECT_TYPE_GOOBER)
@@ -310,15 +315,69 @@ namespace
             ScriptCredits(itr.first, SMART_SCRIPT_TYPE_GAMEOBJECT, credits);
             for (int32 credit : credits)
                 if (wanted.count(credit))
-                    index.ObjectCredits[credit].insert(itr.first);
+                    Data.ObjectCredits[credit].insert(itr.first);
         }
-        return index;
+        std::set<uint32> events;
+        for (auto const& itr : Data.World)
+            if (itr.first.first == PlaceKind::Event)
+                events.insert(itr.first.second);
+        for (uint32 entry : events)
+        {
+            credits.clear();
+            if (EventObjectTemplate const* info = sEventObjectDataStore->GetEventObjectTemplate(entry))
+                SpellCredits(info->SpellID, credits);
+            ScriptCredits(entry, SMART_SCRIPT_TYPE_EVENTOBJECT, credits);
+            for (int32 credit : credits)
+                if (wanted.count(credit))
+                    Data.EventCredits[credit].insert(entry);
+        }
     }
 
-    RouteIndex const& Index()
+    void LoadPlaces()
     {
-        static RouteIndex const index = BuildRouteIndex();
-        return index;
+        std::set<uint32> const world(WorldMaps.begin(), WorldMaps.end());
+        for (MapEntry const* map : sMapStore)
+        {
+            bool instance = map->IsDungeon();
+            if (!instance && !world.count(map->ID))
+                continue;
+
+            std::map<std::pair<PlaceKind, ObjectGuid::LowType>, Place> places;      // one per spawn, with all its difficulties
+            for (uint8 mode = 0; mode < (instance ? 64 : 1); ++mode)
+            {
+                CellObjectGuidsMap const* cells = sObjectMgr->GetMapObjectGuids(uint16(map->ID), mode);
+                if (!cells)
+                    break;
+                auto add = [&places, map, mode](PlaceKind kind, ObjectGuid::LowType guid, uint32 entry, Position const& pos)
+                {
+                    places.emplace(std::make_pair(kind, guid), Place{ kind, entry, uint32(map->ID), pos, 0 }).first->second.Modes |= uint64(1) << mode;
+                };
+                for (auto const& cell : *cells)
+                {
+                    for (ObjectGuid::LowType guid : cell.second.creatures)
+                        if (CreatureData const* data = sObjectMgr->GetCreatureData(guid))
+                            add(PlaceKind::Creature, guid, data->id, Position(data->posX, data->posY, data->posZ));
+                    for (ObjectGuid::LowType guid : cell.second.gameobjects)
+                        if (GameObjectData const* data = sObjectMgr->GetGOData(guid))
+                            add(PlaceKind::Object, guid, data->id, Position(data->posX, data->posY, data->posZ));
+                    for (ObjectGuid::LowType guid : cell.second.eventobject)
+                        if (EventObjectData const* data = sEventObjectDataStore->GetEventObjectData(guid))
+                            add(PlaceKind::Event, guid, data->id, data->Pos);
+                }
+            }
+            for (auto const& place : places)
+                if (instance)
+                    Data.Instances[map->ID].push_back(place.second);
+                else
+                    Data.World[std::make_pair(place.second.Kind, place.second.Entry)].push_back(place.second);
+        }
+    }
+
+    void AddEntries(std::map<int32, std::set<uint32>> const& byCredit, int32 credit, std::set<uint32>& entries)
+    {
+        auto itr = byCredit.find(credit);
+        if (itr != byCredit.end())
+            entries.insert(itr->second.begin(), itr->second.end());
     }
 
     std::set<uint32> Entries(std::map<uint32, std::set<uint32>> const& byQuest, uint32 questId)
@@ -326,6 +385,15 @@ namespace
         auto itr = byQuest.find(questId);
         return itr != byQuest.end() ? itr->second : std::set<uint32>();
     }
+}
+
+void LoadArtifactBotData()
+{
+    uint32 oldMSTime = getMSTime();
+    LoadPlaces();
+    LoadRoutes();
+    TC_LOG_INFO("server.loading", ">> Loaded artifact bot data: %u entries with world spawns, %u instance maps in %u ms", uint32(Data.World.size()),
+        uint32(Data.Instances.size()), GetMSTimeDiffToNow(oldMSTime));
 }
 
 class ArtifactBotAI : public QuestBotAI
@@ -345,6 +413,10 @@ public:
     }
 
     void UpdateAI(uint32 diff) override;
+
+protected:
+    // its health is kept full: never against players, their pets or other bots
+    bool MayFight(Unit* target) const override { return !target->IsControlledByPlayer(); }
 
 private:
     // what a client does by itself
@@ -366,7 +438,7 @@ private:
 
     void FindSources(std::vector<QuestObjective const*> const& open);
     void AddMapSources(std::vector<QuestObjective const*> const& open);     // what can only be looked up on the bot's map
-    void AddItemSources(uint32 map);
+    void AddItemSource(Place const& spawn);
     bool EquipArtifact();
     bool TryNearby();                   // attack, click, talk to or use the nearest thing that could help; false: nothing there
     void TryCreature(Creature* creature);
@@ -376,8 +448,6 @@ private:
     bool VisitPlaces(uint32 waitMs);    // false: every place seen, start over
     Move GoTo(Place const& place, float dist);
 
-    static std::vector<Place> const& Spawns(uint32 map, uint8 spawnMode);
-    std::vector<Place> const& Spawns(uint32 map) const { return Spawns(map, map == me->GetMapId() ? me->GetMap()->GetSpawnMode() : 0); }
     std::vector<Place> PlacesOf(std::set<uint32> const& creatures, std::set<uint32> const& objects, std::set<uint32> const& events = {});
     bool InScenarioMap() const { return me->GetMap()->IsDungeon(); }
     bool ExploreInstance() const        // else leave it: the open objective is somewhere else
@@ -402,6 +472,7 @@ private:
     uint32 _instance = 0;
     uint32 _scenarioStep = 0;
     std::vector<AreaTriggerEntry const*> _triggers;     // of the current map
+    std::vector<Place> _mapSpawns;      // of the current map, if it is an instance
     std::set<uint32> _inTriggers;
     std::set<uint32> _visited;          // scenario spawns seen (index in the map's spawns)
     std::map<uint32, uint32> _scenes;   // scene instance -> when to end it (_runMs)
@@ -521,12 +592,18 @@ void ArtifactBotAI::EnterMap()
     _visited.clear();
     _inTriggers.clear();
     _triggers.clear();
+    _mapSpawns.clear();
     _moveDest = Position();
+    auto spawns = Data.Instances.find(_map);
+    if (InScenarioMap() && spawns != Data.Instances.end())
+        for (Place const& place : spawns->second)
+            if (place.Modes >> me->GetMap()->GetSpawnMode() & 1)
+                _mapSpawns.push_back(place);
     for (AreaTriggerEntry const* trigger : sAreaTriggerStore)
         if (trigger->ContinentID == _map)
             _triggers.push_back(trigger);
     TC_LOG_INFO("server.questbot", "QUESTBOT event=map bot=%s quest=%u map=%u instance=%u scenario=%u spawns=%u", _name.c_str(), QuestId(), _map, _instance,
-        uint32(me->GetScenarioId()), uint32(Spawns(_map).size()));
+        uint32(me->GetScenarioId()), uint32(_mapSpawns.size()));
 }
 
 // the artifact choice (playerchoice 247): the answer with the bot's spec's name
@@ -660,8 +737,8 @@ void ArtifactBotAI::NextQuest()
     _ignore.clear();
     _step = me->GetQuestStatus(questId) == QUEST_STATUS_NONE ? Step::Giver : Step::Objective;
 
-    _creatures = Entries(Index().CreatureStarters, questId);
-    _objects = Entries(Index().ObjectStarters, questId);
+    _creatures = Entries(Data.CreatureStarters, questId);
+    _objects = Entries(Data.ObjectStarters, questId);
     _places = PlacesOf(_creatures, _objects);
     _placeIndex = 0;
     TC_LOG_INFO("server.questbot", "QUESTBOT event=pick bot=%s quest=%u \"%s\" status=%u givers=%u places=%u", _name.c_str(), questId, Title(quest).c_str(),
@@ -910,28 +987,21 @@ void ArtifactBotAI::FindSources(std::vector<QuestObjective const*> const& open)
     _areaMaps.clear();
     _placeIndex = 0;
     std::set<uint32> events;
-    std::set<int32> credits;
     for (QuestObjective const* objective : open)
         switch (objective->Type)
         {
             case QUEST_OBJECTIVE_MONSTER:
             case QUEST_OBJECTIVE_TALKTO:
-            {
-                credits.insert(objective->ObjectID);
-                auto creatures = Index().CreatureCredits.find(objective->ObjectID);
-                if (creatures != Index().CreatureCredits.end())
-                    _creatures.insert(creatures->second.begin(), creatures->second.end());
-                auto objects = Index().ObjectCredits.find(objective->ObjectID);
-                if (objects != Index().ObjectCredits.end())
-                    _objects.insert(objects->second.begin(), objects->second.end());
+                AddEntries(Data.CreatureCredits, objective->ObjectID, _creatures);
+                AddEntries(Data.ObjectCredits, objective->ObjectID, _objects);
+                AddEntries(Data.EventCredits, objective->ObjectID, events);
                 break;
-            }
             case QUEST_OBJECTIVE_GAMEOBJECT:
                 _objects.insert(uint32(objective->ObjectID));
                 break;
             case QUEST_OBJECTIVE_ITEM:
-                for (uint32 map : WorldMaps)
-                    AddItemSources(map);
+                for (auto const& entry : Data.World)
+                    AddItemSource(entry.second.front());
                 break;
             default:
                 break;
@@ -940,18 +1010,6 @@ void ArtifactBotAI::FindSources(std::vector<QuestObjective const*> const& open)
     if (std::any_of(open.begin(), open.end(), IsTrait))
         _objects.insert(_forge);
 
-    std::set<uint32> seen;
-    for (uint32 map : WorldMaps)
-        for (Place const& spawn : Spawns(map))
-            if (spawn.Kind == PlaceKind::Event && seen.insert(spawn.Entry).second)
-            {
-                std::set<int32> given;
-                if (EventObjectTemplate const* info = sEventObjectDataStore->GetEventObjectTemplate(spawn.Entry))
-                    SpellCredits(info->SpellID, given);
-                ScriptCredits(spawn.Entry, SMART_SCRIPT_TYPE_EVENTOBJECT, given);
-                if (std::any_of(given.begin(), given.end(), [&credits](int32 credit) { return credits.count(credit) != 0; }))
-                    events.insert(spawn.Entry);
-            }
     _places = PlacesOf(_creatures, _objects, events);
 
     TC_LOG_INFO("server.questbot", "QUESTBOT event=objective bot=%s quest=%u creatures=%u objects=%u events=%u places=%u | %s", _name.c_str(), QuestId(),
@@ -963,7 +1021,8 @@ void ArtifactBotAI::AddMapSources(std::vector<QuestObjective const*> const& open
 {
     _sourcesMap = _map;
     if (InScenarioMap() && std::any_of(open.begin(), open.end(), [](QuestObjective const* objective) { return objective->Type == QUEST_OBJECTIVE_ITEM; }))
-        AddItemSources(_map);
+        for (Place const& spawn : _mapSpawns)
+            AddItemSource(spawn);
 
     std::vector<Place> areas;
     if (!InScenarioMap() && _areaMaps.insert(_map).second)
@@ -987,26 +1046,20 @@ void ArtifactBotAI::AddMapSources(std::vector<QuestObjective const*> const& open
     _places.insert(_places.begin() + std::min<size_t>(_placeIndex, _places.size()), areas.begin(), areas.end());    // next, while it is here
 }
 
-// the creatures and objects of a map that drop a quest item for the bot (its other quests are done)
-void ArtifactBotAI::AddItemSources(uint32 map)
+// a creature or object that drops a quest item for the bot (its other quests are done)
+void ArtifactBotAI::AddItemSource(Place const& spawn)
 {
-    std::set<std::pair<PlaceKind, uint32>> checked;
-    for (Place const& spawn : Spawns(map))
+    if (spawn.Kind == PlaceKind::Creature && !_creatures.count(spawn.Entry))
     {
-        if (!checked.emplace(spawn.Kind, spawn.Entry).second)
-            continue;
-        if (spawn.Kind == PlaceKind::Creature)
-        {
-            CreatureTemplate const* info = sObjectMgr->GetCreatureTemplate(spawn.Entry);
-            if (info && info->lootid && LootTemplates_Creature.HaveQuestLootForPlayer(info->lootid, me))
-                _creatures.insert(spawn.Entry);
-        }
-        else if (spawn.Kind == PlaceKind::Object)
-        {
-            GameObjectTemplate const* info = sObjectMgr->GetGameObjectTemplate(spawn.Entry);
-            if (info && info->GetLootId() && LootTemplates_Gameobject.HaveQuestLootForPlayer(info->GetLootId(), me))
-                _objects.insert(spawn.Entry);
-        }
+        CreatureTemplate const* info = sObjectMgr->GetCreatureTemplate(spawn.Entry);
+        if (info && info->lootid && LootTemplates_Creature.HaveQuestLootForPlayer(info->lootid, me))
+            _creatures.insert(spawn.Entry);
+    }
+    else if (spawn.Kind == PlaceKind::Object && !_objects.count(spawn.Entry))
+    {
+        GameObjectTemplate const* info = sObjectMgr->GetGameObjectTemplate(spawn.Entry);
+        if (info && info->GetLootId() && LootTemplates_Gameobject.HaveQuestLootForPlayer(info->GetLootId(), me))
+            _objects.insert(spawn.Entry);
     }
 }
 
@@ -1017,7 +1070,7 @@ bool ArtifactBotAI::TryNearby()
     {
         if (!creature->IsAlive() || Ignored(creature->GetGUID()))
             return false;
-        return _creatures.count(creature->GetEntry()) || (scenario && ((me->IsHostileTo(creature) && me->IsValidAttackTarget(creature))
+        return _creatures.count(creature->GetEntry()) || (scenario && ((me->IsHostileTo(creature) && me->IsValidAttackTarget(creature) && MayFight(creature))
             || creature->HasFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_SPELLCLICK)));
     });
     GameObject* object = NearestObject([this, scenario](GameObject* go)
@@ -1043,7 +1096,7 @@ bool ArtifactBotAI::TryNearby()
 void ArtifactBotAI::TryCreature(Creature* creature)
 {
     // a neutral NPC can be attacked too: click and talk first
-    bool attack = me->IsValidAttackTarget(creature);
+    bool attack = me->IsValidAttackTarget(creature) && MayFight(creature);
     if (attack && (me->IsHostileTo(creature) || !creature->HasFlag(UNIT_FIELD_NPC_FLAGS, UNIT_NPC_FLAG_GOSSIP | UNIT_NPC_FLAG_SPELLCLICK)))
     {
         Fight(creature);
@@ -1214,7 +1267,7 @@ void ArtifactBotAI::UseForge()
 // in a scenario: walk to every spawn of the map, nearest first, so range and event-object scripts fire; then again
 void ArtifactBotAI::VisitNextSpawn()
 {
-    std::vector<Place> const& spawns = Spawns(_map);
+    std::vector<Place> const& spawns = _mapSpawns;
     int32 next = -1;
     for (uint32 i = 0; i < spawns.size(); ++i)
         if (!_visited.count(i) && (next < 0 || me->GetExactDist(spawns[i].Pos) < me->GetExactDist(spawns[next].Pos)))
@@ -1288,7 +1341,15 @@ QuestBotAI::Move ArtifactBotAI::GoTo(Place const& place, float dist)
                 return Move::Failed;
             Assist("jumped to spots in scenario map " + std::to_string(_map) + " it had no way to");
         }
+        else
+            Assist("jumped to spots on map " + std::to_string(_map) + " it had no walkable way to");
     }
+    // far travel between places outside is what flights and portals are for. Getting out of a scenario, or into a class hall
+    // with a map of its own, is not: there the way itself can be broken
+    else if (InScenarioMap())
+        Assist("left scenario map " + std::to_string(_map) + " by teleport");
+    else if (place.Map != _map && !OpenMaps.count(place.Map))
+        Assist("entered map " + std::to_string(place.Map) + " by teleport, its entrance is not tested");
 
     TC_LOG_INFO("server.questbot", "QUESTBOT event=travel bot=%s quest=%u entry=%u to=%u:%.1f,%.1f,%.1f", _name.c_str(), QuestId(), place.Entry, place.Map,
         place.Pos.GetPositionX(), place.Pos.GetPositionY(), place.Pos.GetPositionZ());
@@ -1301,52 +1362,34 @@ QuestBotAI::Move ArtifactBotAI::GoTo(Place const& place, float dist)
     return Move::Moving;
 }
 
-// the spawns of a map, in memory (no world DB query on the map thread, like QuestBotAI::Start). Read once and shared by
-// all artifact bots: with every class at it, a list per bot would cost hundreds of MB
-std::vector<Place> const& ArtifactBotAI::Spawns(uint32 map, uint8 spawnMode)
-{
-    static std::mutex lock;             // bots on other maps can run on other threads
-    static std::map<std::pair<uint32, uint8>, std::vector<Place>> known;
-    std::lock_guard<std::mutex> guard(lock);
-    auto added = known.emplace(std::make_pair(map, spawnMode), std::vector<Place>());
-    std::vector<Place>& spawns = added.first->second;       // stays in place: a std::map
-    if (!added.second)
-        return spawns;
-
-    CellObjectGuidsMap const* cells = sObjectMgr->GetMapObjectGuids(uint16(map), spawnMode);
-    if (!cells)
-        return spawns;
-    for (auto const& cell : *cells)
-    {
-        for (ObjectGuid::LowType guid : cell.second.creatures)
-            if (CreatureData const* data = sObjectMgr->GetCreatureData(guid))
-                spawns.push_back({ PlaceKind::Creature, data->id, map, Position(data->posX, data->posY, data->posZ) });
-        for (ObjectGuid::LowType guid : cell.second.gameobjects)
-            if (GameObjectData const* data = sObjectMgr->GetGOData(guid))
-                spawns.push_back({ PlaceKind::Object, data->id, map, Position(data->posX, data->posY, data->posZ) });
-        for (ObjectGuid::LowType guid : cell.second.eventobject)
-            if (EventObjectData const* data = sEventObjectDataStore->GetEventObjectData(guid))
-                spawns.push_back({ PlaceKind::Event, data->id, map, data->Pos });
-    }
-    return spawns;
-}
-
 // where these entries spawn outside scenarios: this map first, nearest first
 std::vector<Place> ArtifactBotAI::PlacesOf(std::set<uint32> const& creatures, std::set<uint32> const& objects, std::set<uint32> const& events)
 {
+    std::map<uint32, std::vector<Place>> found;     // per map
+    auto find = [&found](PlaceKind kind, std::set<uint32> const& entries)
+    {
+        for (uint32 entry : entries)
+        {
+            auto itr = Data.World.find(std::make_pair(kind, entry));
+            if (itr != Data.World.end())
+                for (Place const& place : itr->second)
+                    found[place.Map].push_back(place);
+        }
+    };
+    find(PlaceKind::Creature, creatures);
+    find(PlaceKind::Object, objects);
+    find(PlaceKind::Event, events);
+
     std::vector<uint32> maps = WorldMaps;
     std::stable_partition(maps.begin(), maps.end(), [this](uint32 map) { return map == me->GetMapId(); });
 
     std::vector<Place> places;
     for (uint32 map : maps)
     {
-        std::vector<Place> found;
-        for (Place const& spawn : Spawns(map))
-            if ((spawn.Kind == PlaceKind::Creature ? creatures : spawn.Kind == PlaceKind::Object ? objects : events).count(spawn.Entry))
-                found.push_back(spawn);
+        std::vector<Place>& here = found[map];
         if (map == me->GetMapId())
-            std::stable_sort(found.begin(), found.end(), [this](Place const& a, Place const& b) { return me->GetExactDist(a.Pos) < me->GetExactDist(b.Pos); });
-        places.insert(places.end(), found.begin(), found.begin() + std::min(found.size(), MaxPlaces));
+            std::stable_sort(here.begin(), here.end(), [this](Place const& a, Place const& b) { return me->GetExactDist(a.Pos) < me->GetExactDist(b.Pos); });
+        places.insert(places.end(), here.begin(), here.begin() + std::min(here.size(), MaxPlaces));
     }
     return places;
 }

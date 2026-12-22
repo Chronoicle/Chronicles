@@ -54,6 +54,7 @@ ScenarioMgr::~ScenarioMgr()
 
 void ScenarioMgr::UnloadAll()
 {
+    std::lock_guard<std::mutex> guard(_scenarioLock);
     for (auto v : _scenarioStore)
         v.second->GetAchievementMgr().ClearMap();
 }
@@ -66,12 +67,17 @@ ScenarioMgr* ScenarioMgr::instance()
 
 void ScenarioMgr::RemoveScenario(uint32 instanceId)
 {
-    ScenarioMap::iterator itr = _scenarioStore.find(instanceId);
-    if (itr == _scenarioStore.end())
-        return;
+    Scenario* scenario = nullptr;
+    {
+        std::lock_guard<std::mutex> guard(_scenarioLock);
+        ScenarioMap::iterator itr = _scenarioStore.find(instanceId);
+        if (itr == _scenarioStore.end())
+            return;
 
-    delete itr->second;
-    _scenarioStore.erase(itr);
+        scenario = itr->second;
+        _scenarioStore.erase(itr);
+    }
+    delete scenario;                                        // outside the lock: it may look up scenarios itself
 }
 
 ScenarioSteps const* ScenarioMgr::GetScenarioSteps(uint32 scenarioId, bool Teeming)
@@ -84,17 +90,21 @@ ScenarioSteps const* ScenarioMgr::GetScenarioSteps(uint32 scenarioId, bool Teemi
 
 Scenario* ScenarioMgr::AddScenario(Map* map, lfg::LFGDungeonData const* dungeonData, Player* player, bool find)
 {
-    if (_scenarioStore.find(map->GetInstanceId()) != _scenarioStore.end())
+    if (GetScenario(map->GetInstanceId()))
         return nullptr;
 
     Scenario* scenario = new Scenario(map, dungeonData, player, find);
-    _scenarioStore[map->GetInstanceId()] = scenario;
+    {
+        std::lock_guard<std::mutex> guard(_scenarioLock);
+        _scenarioStore[map->GetInstanceId()] = scenario;
+    }
     map->m_scenarios.insert(scenario);
     return scenario;
 }
 
 Scenario* ScenarioMgr::GetScenario(uint32 instanceId)
 {
+    std::lock_guard<std::mutex> guard(_scenarioLock);
     return Trinity::Containers::MapGetValuePtr(_scenarioStore, instanceId);
 }
 

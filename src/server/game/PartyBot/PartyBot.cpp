@@ -1429,6 +1429,9 @@ uint32 PartyBotMgr::StopQuestTests()
 // a partybot account (partybotN@bot exactly) that is no party bot (no partybot_characters row) is ever deleted.
 std::string PartyBotMgr::StartQuestTestBot(Player* gm, uint8 race, uint8 cls, uint8 level, uint8 maxLevel, uint32 artifactSpec)
 {
+    // two GMs at once, on different map threads, must not pick the same old character or account: it only counts as busy
+    // once its new session is in _bots
+    std::lock_guard<std::mutex> startGuard(_startLock);
     ChrClassesEntry const* classEntry = sChrClassesStore.AssertEntry(cls);
     // an account one of our bot sessions uses: sWorld->FindSession misses a session added this tick (AddSession queues
     // it), e.g. the runs .partybot questtest random starts in one go

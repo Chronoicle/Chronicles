@@ -218,14 +218,14 @@ bool QuestBotAI::FightOrLoot()
 {
     // fight: the current target, else the nearest attacker
     Unit* target = me->getVictim();
-    if (target && (!target->IsAlive() || !me->IsValidAttackTarget(target) || Ignored(target->GetGUID())))
+    if (target && (!target->IsAlive() || !me->IsValidAttackTarget(target) || !MayFight(target) || Ignored(target->GetGUID())))
     {
         me->AttackStop();
         target = nullptr;
     }
     if (!target)
         for (Unit* attacker : *me->getAttackers())
-            if (attacker->IsAlive() && me->IsValidAttackTarget(attacker) && !Ignored(attacker->GetGUID())
+            if (attacker->IsAlive() && me->IsValidAttackTarget(attacker) && MayFight(attacker) && !Ignored(attacker->GetGUID())
                 && (!target || me->GetDistance(attacker) < me->GetDistance(target)))
                 target = attacker;
     if (target)

@@ -41,6 +41,7 @@ protected:                              // the artifact-questline bot (ArtifactB
 
     static std::vector<Quest const*> StartedBy(Spawn const& spawn);     // the quests this creature or object spawn starts
     bool Tick(uint32 diff);             // the timers; true when a step is due
+    virtual bool MayFight(Unit* /*target*/) const { return true; }
     bool FightOrLoot();                 // a fight, a rest or the bot's quest loot: true while it is busy with that
     bool Progressed();                  // a counter of the quest's objectives went up since the last look
     int32 OpenObjective() const;        // the first objective the quest still needs; -1: none
