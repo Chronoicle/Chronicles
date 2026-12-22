@@ -1,4 +1,4 @@
--- #424: three newer mounts as a test: Somber Dawn, Mighty Caravan Brutosaur, Alunira. Needs a worldserver restart.
+-- #424: three newer mounts as a test: Ivory Cloud Serpent, Mighty Caravan Brutosaur, Alunira. Needs a worldserver restart.
 -- The models are only in the MountTest client copy: do not teach these mounts to players before a client update ships them.
 -- Undo: undo_424_test_mounts.sql
 START TRANSACTION;
