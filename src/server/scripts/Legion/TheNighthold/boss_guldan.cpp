@@ -761,6 +761,9 @@ public:
                 case NPC_KURAZMAL:
                 case NPC_VETRIZ:
                 case NPC_DZORIKS:
+                    if (phase != PHASE_FIRST && phase != PHASE_PEREPHASE_1_TO_2) // summoned again in phase 2
+                        break;
+
                     ++addDies;
                     
                     me->RemoveAurasDueToSpell(spellsVisualCharging[addDies]);
