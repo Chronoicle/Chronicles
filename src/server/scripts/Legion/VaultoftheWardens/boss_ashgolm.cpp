@@ -73,8 +73,7 @@ public:
             _Reset();
             me->GetMotionMaster()->MoveTargetedHome();
 
-            if (instance->GetData(DATA_ASHGOLM_SYSTEM) != DONE)
-                instance->SetData(DATA_ASHGOLM_SYSTEM, DONE);  // SetVisible(false)
+            instance->SetData(DATA_ASHGOLM_SYSTEM, DONE);  // SetVisible(false), also for a clicked console that is still channeling
 
             std::list<GameObject*> volcanoList;
             me->GetGameObjectListWithEntryInGrid(volcanoList, GO_ASHGOLM_VOLCANO, 80.0f);
@@ -232,7 +231,10 @@ public:
 
     struct npc_ashgolm_emberAI : public ScriptedAI
     {
-        npc_ashgolm_emberAI(Creature* creature) : ScriptedAI(creature) {}
+        npc_ashgolm_emberAI(Creature* creature) : ScriptedAI(creature)
+        {
+            SetCombatMovement(false); // the root below is lost when a player's root on the Ember expires
+        }
 
         EventMap events;
 
