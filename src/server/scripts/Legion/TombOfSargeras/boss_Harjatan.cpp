@@ -516,16 +516,10 @@ public:
 
         InstanceScript* instance;
 
-        uint32 CheckTimer;
-        uint32 EvadeTimer;
+        uint32 CheckTimer = 2000;
+        uint32 EvadeTimer = 5000;
         Position const jumppoint = { 5892.11f, -898.21f, 2919.83f, 5.7f };
 
-
-        void Initialize()
-        {
-            CheckTimer = 2000;
-            EvadeTimer = 5000;
-        }
 
         void Reset() override
         {
