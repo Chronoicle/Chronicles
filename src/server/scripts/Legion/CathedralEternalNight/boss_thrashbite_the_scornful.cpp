@@ -38,11 +38,11 @@ enum BooksNpc
 };
 
 
-std::map<uint32, uint32> npc_books = 
+std::vector<uint32> const npc_books =
 {
-    {0, NPC_FICTIONAL_BOOK},
-    {1, NPC_SATIRICAL_BOOK},
-    {2, NPC_BIOGRAPHICAL_BOOK}
+    NPC_FICTIONAL_BOOK,
+    NPC_SATIRICAL_BOOK,
+    NPC_BIOGRAPHICAL_BOOK
 };
 
 // 117194
@@ -190,16 +190,10 @@ public:
                         
                         if (GetDifficultyID() != DIFFICULTY_HEROIC)
                         {
-                            std::map<uint32, uint32> temp_npc_books = {npc_books };
-                            for (uint8 i = 0; i < 2; ++i)
-                            {
-                                uint32 entry = temp_npc_books[urand(0, temp_npc_books.size())];
+                            std::vector<uint32> temp_npc_books = npc_books;
+                            Trinity::Containers::RandomResizeList(temp_npc_books, 2);
+                            for (uint32 entry : temp_npc_books)
                                 me->SummonCreature(entry, me->GetPositionX() + frand(-5, 5), me->GetPositionY() + frand(-5, 5), me->GetPositionZ(), 0.0f, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 3000);
-                                
-                                auto itr = temp_npc_books.find(entry);
-                                if (itr != temp_npc_books.end())
-                                    temp_npc_books.erase(itr);
-                            }
                         }
                         
                         break;
