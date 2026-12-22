@@ -294,7 +294,7 @@ MySpecialList<uint32> liquidHellfireTimersMythic    {36000, 33000, 33000, 66000,
 
 
 MySpecialList<uint32> eyeOfGuldanTimersNormal       {42500, 71500, 71400, 28600, 114000};
-MySpecialList<uint32> eyeOfGuldanTimersHeroic       {39100, 625000, 625000, 25000, 100000};
+MySpecialList<uint32> eyeOfGuldanTimersHeroic       {39100, 62500, 62500, 25000, 100000};
 MySpecialList<uint32> eyeOfGuldanTimersMythic       {35100, 52600, 53300, 20400, 84200, 52600};
 
 MySpecialList<uint32> blackHarvestTimersNormal      {63000, 82900, 100000, 100000};
