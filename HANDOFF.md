@@ -1,13 +1,13 @@
 # Handoff: current state (update at the end of every task)
 
-Last updated: 2026-12-22 14:00 UTC by Claude (Christian's lead session in Orca).
+Last updated: 2026-12-22 16:15 UTC by Claude (Christian's lead session in Orca).
 
 History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-until-2026-11-03.md`. It is useful for how a fix was made, not for what is live: the world database was rebuilt in December 2026 (see `AGENTS.md`, "Database notes").
 
 ## Where we are
 
 - **One public realm, "Chronicles"**, at `chronicles-wow.com` since 2026-12-16: Gigahost gateway, then the homelab VM. Server map and access are in `AGENTS.md`.
-- **The live worldserver is `main` at c0e9fc5**, deployed 2026-12-22 13:52 UTC (owner: "yes restart now"). Binary sha256 `e536905610ee37ce...`, homelab build `~/chronicles-build/build-c0e9fc5`. Rollback binary `/opt/chronicles/bin/worldserver.bak-c0e9fc5-20261222-1352` (that is `a6a6eb9`, live before since 2026-12-22 02:19 UTC).
+- **The live worldserver is `main` at d9eb00e**, deployed 2026-12-22 15:59 UTC (owner: "restart now"). Binary sha256 `d88ce9d77876c95f...`, homelab build `~/chronicles-build/build-bugs1222`. Rollback binary `/opt/chronicles/bin/worldserver.bak-d9eb00e-20261222-1600` (that is `c0e9fc5`, live before since 2026-12-22 13:52 UTC).
 - **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244).
 - The deploy lock is `/opt/chronicles/DEPLOY.lock` (PR #305). None is held.
 - Every deploy has a `Live:` comment on its issues with sha256, backup, checks and undo. `CHANGES.md` has one line per deploy.
@@ -31,6 +31,9 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 | 22 Dec 12:03 | `a6a6eb9` | SQL only: shop catalogue #64 #216 |
 | 22 Dec 13:52 | `c0e9fc5` | PRs #390 to #394 (#335, #64, #249, #248, #300), ten SQL fixes |
 | 22 Dec 13:53 | launcher manifest | ChroniclesShop addon for every player (#64). Undo: `manifest_before_shop_20261222.json` on the VPS |
+| 22 Dec 15:59 | `d9eb00e` | Discord bug reports #398 to #402 and #405 to #407 (PRs #410 #412 #413 #414 #416 #417 #418), seven SQL fixes |
+
+Still open from the Discord reports: #403 and #404 (`needs-info`), 26205 in #405, and the follow-ups #411, #415, #419 and #420. The suggestions #408 and #409 wait for the owner. Quests 27670 and 24469 are closed for now by the owner until a player reports them again.
 
 Confirmed in game by the owner: #282, #337, #339. Almost everything else is labelled `live` + `needs-test`.
 
