@@ -6,4 +6,4 @@
 -- Undo: undo_430_partybot_accounts_1_40.sql
 INSERT IGNORE INTO auth.account (username, sha_pass_hash, joindate)
 WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i + 1 FROM n WHERE i < 40)
-SELECT CONCAT('PARTYBOT', i, '@BOT'), HEX(RANDOM_BYTES(32)), NOW() FROM n;
+SELECT CONCAT('PARTYBOT', i, '@BOT'), UPPER(SHA2(CONCAT(i, HEX(RANDOM_BYTES(32))), 256)), NOW() FROM n;
