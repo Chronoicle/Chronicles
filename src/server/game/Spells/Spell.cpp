@@ -6046,7 +6046,7 @@ void Spell::TakeRunePower()
     }
 }
 
-void Spell::LinkedSpell(Unit* _caster, Unit* _target, SpellLinkedType type, uint32 effectMask)
+void Spell::LinkedSpell(Unit* _caster, Unit* target, SpellLinkedType type, uint32 effectMask)
 {
     if (const std::vector<SpellLinked>* spell_triggered = sSpellMgr->GetSpellLinked(type, m_spellInfo->Id))
     {
@@ -6076,8 +6076,9 @@ void Spell::LinkedSpell(Unit* _caster, Unit* _target, SpellLinkedType type, uint
                     continue;
             }
 
-            if (!_target)
-                _target = m_targets.GetUnitTarget();
+            // Every row starts from the spell's own target: a row that redirects to the caster (even one skipped by its talent
+            // check) must not redirect the next row too. Harpoon rooted the hunter instead of the enemy that way (#55)
+            Unit* _target = target ? target : m_targets.GetUnitTarget();
             _caster = m_caster;
 
             if (i.target)

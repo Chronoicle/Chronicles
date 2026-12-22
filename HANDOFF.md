@@ -45,6 +45,7 @@ Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), H
 
 | PR | What | State |
 |---|---|---|
+| Harpoon, branch `claude/project-thread-65ljhr` (draft) | #55: `Spell::LinkedSpell` picks the target per row, so Harpoon roots the enemy and not the hunter. C++ only, no SQL | Draft, needs review on a different model, a build and an in-game test |
 | #383 (draft) | Val'sharah: three quests for Horde, Elothir's position (SQL) | Draft, needs review, owner OK and a restart |
 | #297 (draft) | Tool: apply a character snapshot | Draft |
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
