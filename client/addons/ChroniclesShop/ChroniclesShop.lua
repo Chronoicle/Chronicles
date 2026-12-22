@@ -48,6 +48,7 @@ local SLOT_ICONS = {
     chest = "Chest", shirt = "Shirt", tabard = "Tabard", wrist = "Wrists", wrists = "Wrists", hands = "Hands",
     waist = "Waist", legs = "Legs", feet = "Feet", finger = "Finger", rings = "Finger", trinket = "Trinket",
     trinkets = "Trinket", ["main hand"] = "MainHand", ["off hand"] = "SecondaryHand", relic = "Relic", relics = "Relic",
+    weapons = "MainHand",
 }
 
 -- tabs with these names are icons too
@@ -55,6 +56,8 @@ local TAB_ICONS = {
     ground = "Ability_Mount_RidingHorse", flying = "Ability_Mount_Drake_Blue", aquatic = "Ability_Mount_SeaHorse",
     pets = "INV_Box_PetCarrier_01", legendaries = "INV_Jewelry_Ring_80", ["tier set"] = "INV_Helmet_03",
     character = "VAS_NameChange", titles = "INV_Scroll_11", achievements = "Achievement_General",
+    pantheon = "Achievement_Boss_Argus_Shivan", ensembles = "INV_Shoulder_36", toys = "INV_Misc_Toy_10",
+    heirlooms = "INV_Sword_27", illusions = "INV_Enchant_ShardBrilliantLarge", memorabilia = "INV_Misc_Book_09",
 }
 
 -- the round icon of a top-level category, by its name; any other name gets the shop's own icon
