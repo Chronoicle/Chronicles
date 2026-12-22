@@ -3479,5 +3479,7 @@ bool Garrison::LearnSecondLegendaryTalent()
 
     _owner->CreateGarrison(_owner->GetTeam() == ALLIANCE ? SITE_ID_CLASS_ORDER_ALLIANCE : SITE_ID_CLASS_ORDER_HORDE, true);
     AddTalentToStore(SecondLegendaryTalent[cls], uint32(GameTime::GetGameTime()) - 10 * DAY, 0, DB_STATE_NEW);
+    // the client checks the legendary limit itself, from the talents in this packet (PlayerCondition 42484)
+    SendInfo();
     return true;
 }

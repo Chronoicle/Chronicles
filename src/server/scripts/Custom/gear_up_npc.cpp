@@ -80,7 +80,7 @@ static void GrantSecondLegendary(Player* player, ChatHandler& chat)
 
     if (!garrison->LearnSecondLegendaryTalent())
         return;
-    chat.SendSysMessage("Gear-Up: class hall upgrade learned, you can equip a second legendary. Log out and back in once so your client knows it too.");
+    chat.SendSysMessage("Gear-Up: class hall upgrade learned, you can equip a second legendary.");
 }
 
 static void ShowMain(Player* player, Creature* creature)

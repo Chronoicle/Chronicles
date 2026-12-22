@@ -202,7 +202,7 @@ struct boss_skorpyron : BossAI
         {
             if (IsHeroicPlusRaid() && (path == 10226300 || path == 10226308 || path == 10226316 || path == 10226324))
                 entry = NPC_VOLATILE_SCORPID;
-            else if (IsMythicRaid() && (path == 10226304 || path == 102263012 || path == 10226320 || path == 10226328))
+            else if (IsMythicRaid() && (path == 10226304 || path == 10226312 || path == 10226320 || path == 10226328))
                 entry = NPC_ACIDMAW_SCORPID;
             else
                 entry = NPC_CRYSTALLINE_SCORPID;

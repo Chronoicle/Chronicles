@@ -1030,14 +1030,6 @@ class spell_dru_travel_form : public SpellScriptLoader
                                 canFly = false;
                         switch (caster->GetMapId())
                         {
-                            case 1116:
-                                if (!caster->HasSpell(191645))
-                                    canFly = false;
-                                break;
-                            case 1220:
-                                if (!caster->HasSpell(233368))
-                                    canFly = false;
-                                break;
                             case 1502:
                             case 1179: // duel zone
                             case 1669: // argus
@@ -1047,7 +1039,7 @@ class spell_dru_travel_form : public SpellScriptLoader
                                 canFly = false;
                                 break;
                             default:
-                                if (!caster->HasSpell(90267))
+                                if (!caster->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                     canFly = false;
                                 break;
                         }
@@ -1092,6 +1084,10 @@ class spell_dru_travel_form : public SpellScriptLoader
                         return;
                     if (Player* caster = GetCaster()->ToPlayer())
                     {
+                        // the location is not valid during a transfer: keep the current form
+                        if (caster->IsBeingTeleported())
+                            return;
+
                         if (caster->IsInWater())
                         {
                             if (!water)
@@ -1122,14 +1118,6 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     canFly = false;
                             switch (caster->GetMapId())
                             {
-                                case 1116:
-                                    if (!caster->HasSpell(191645))
-                                        canFly = false;
-                                    break;
-                                case 1220:
-                                    if (!caster->HasSpell(233368))
-                                        canFly = false;
-                                    break;
                                 case 1502:
                                 case 1179: // duel zone
                                 case 1669: // argus
@@ -1138,7 +1126,10 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     canFly = false;
                                     break;
                                 default:
-                                    if (!caster->HasSpell(90267))
+                                    // unknown area (0): keep a flight that is already there, never start one
+                                    if (fly && !caster->GetCurrentAreaID())
+                                        break;
+                                    if (!caster->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                         canFly = false;
                                     break;
                             }
@@ -1176,6 +1167,9 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     if (fly)
                                     {
                                         fly = false;
+                                        // grounded in the air (no-fly area): Parachute, as Zen Flight does, so the fall does not kill
+                                        if (caster->IsFlying())
+                                            caster->CastSpell(caster, 54649, true);
                                         caster->RemoveAurasDueToSpell(40120);
                                     }
                                     caster->CastSpell(caster, 165961, true);

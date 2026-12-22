@@ -2815,9 +2815,8 @@ struct VisibleAchievementPred
 template<class T>
 void AchievementMgr<T>::SendAllAchievementData(Player* /*receiver*/)
 {
-    if (_criteriaProgress.empty())
-        return;
-
+    // always sent: a character can have earned achievements and no open criteria, and the client unlocks the
+    // achievement button and the Netherlight Crucible (achievement 12072) from this list
     VisibleAchievementPred isVisible;
     WorldPackets::Achievement::AllAchievements achievementData;
     achievementData.Earned.reserve(_completedAchievements.size());
@@ -2932,9 +2931,6 @@ void AchievementMgr<T>::SendAchievementInfo(Player* receiver, uint32 achievement
 template<>
 void AchievementMgr<Player>::SendAchievementInfo(Player* receiver, uint32 /*achievementId = 0 */)
 {
-    if (_criteriaProgress.empty())
-        return;
-
     VisibleAchievementPred isVisible;
 
     WorldPackets::Achievement::RespondInspectAchievements packet;

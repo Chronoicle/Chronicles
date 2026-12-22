@@ -1357,6 +1357,7 @@ class TC_GAME_API Unit : public WorldObject
         void Dismount();
         void UpdateMount();
         MountCapabilityEntry const* GetMountCapability(uint32 mountType) const;
+        bool CanUseFlyingMountHere() const; // a standard flying mount (MountType 248) would fly here: riding skill, map, area and Pathfinder rules of MountCapability.db2
         bool NeedDismount();
 
         void SendDurabilityLoss(Player* receiver, uint32 percent);

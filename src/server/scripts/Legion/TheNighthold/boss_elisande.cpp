@@ -694,18 +694,21 @@ struct boss_elisande : BossAI
                     {
                         events.DelayEvents(200);
                         Talk(SAY_SPANNING_SINGULARITY);
+                        ++singularityCount; // before the cast, SpellHitTarget uses it
                         DoCast(SPELL_SPANNING_SINGULARITY_FILTER);
                     }
-                    else if (singularityCount < singularityPos.size() && singularityCount < echoGuidVector[0].size())
+                    else
                     {
-                        if (IsMythicRaid())
+                        if (IsMythicRaid() && singularityCount < echoGuidVector[0].size())
                             if (auto echo = Creature::GetCreature(*me, echoGuidVector[0][singularityCount]))
                                 echo->GetAI()->DoAction(ACTION_1);
 
-                        for (auto pos : singularityPos[singularityCount])
-                            me->CastSpell(pos, GetSingularitySpellId(), false);
+                        auto positions = singularityPos.find(singularityCount); // missing when that cast hit nobody
+                        if (positions != singularityPos.end())
+                            for (auto const& pos : positions->second)
+                                me->CastSpell(pos, GetSingularitySpellId(), false);
+                        ++singularityCount;
                     }
-                    ++singularityCount;
                     singularityTimeList.pop_front();
                     if (!singularityTimeList.empty())
                         events.RescheduleEvent(EVENT_SPANNING_SINGULARITY, singularityTimeList.front());
@@ -748,6 +751,7 @@ struct boss_elisande : BossAI
                     arcaneticRingTimeList.pop_front();
                     if (!arcaneticRingTimeList.empty())
                         events.RescheduleEvent(EVENT_ARCANETIC_RING, arcaneticRingTimeList.front());
+                    break;
                 }
                 case EVENT_CASCADENT_STAR:
                     if (me->GetReactState() != REACT_PASSIVE)
@@ -1545,24 +1549,18 @@ class spell_elisande_recursion : public SpellScript
         if (auto target = GetHitUnit())
         {
             if (target->IsCreature())
+            {
                 if (Aura* aura = target->GetAura(SPELL_DELPHURIC_BEAM))
                     aura->RefreshDuration();
+            }
             else if (target->IsPlayer())
             {
                 Unit::AuraApplicationMap& appliedAuras = target->GetAppliedAuras();
                 for (Unit::AuraApplicationMap::iterator iter = appliedAuras.begin(); iter != appliedAuras.end(); ++iter)
                 {
                     if (auto aura = iter->second->GetBase())
-                    {
-                        for (auto auraEffect : aura->GetAuraEffects())
-                        {
-                            if (auraEffect->GetAuraType() == SPELL_AURA_PERIODIC_DAMAGE)
-                            {
-                                aura->RefreshDuration();
-                                continue;
-                            }
-                        }
-                    }
+                        if (aura->HasEffectType(SPELL_AURA_PERIODIC_DAMAGE))
+                            aura->RefreshDuration();
                 }
             }
         }

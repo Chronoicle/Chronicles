@@ -5120,7 +5120,8 @@ void ObjectMgr::SetHighestGuids()
         ObjectAccessor::SetGuidSize(HighGuid::Conversation, (*result)[0].GetUInt64() + 1);
     }
 
-    result = CharacterDatabase.Query("SELECT MAX(setguid) FROM character_equipmentsets");
+    // equipment sets and transmog outfits share one guid counter
+    result = CharacterDatabase.Query("SELECT MAX(setguid) FROM (SELECT setguid FROM character_equipmentsets UNION ALL SELECT setguid FROM character_transmog_outfits) sets");
     if (result)
         _equipmentSetGuid = (*result)[0].GetUInt64()+1;
 

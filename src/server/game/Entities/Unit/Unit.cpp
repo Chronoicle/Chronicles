@@ -8737,6 +8737,12 @@ bool Unit::HandleDummyAuraProc(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect
                     if (dummySpell->IsTargetingArea())
                         return false;
 
+                    // Only single-target damage counts: the extra targets of Incinerate with Fire and Brimstone
+                    // must not grant a shield each. Other spells keep it, so a Havoc copy still counts (#249)
+                    if (procSpell && procSpell->Id == 29722 && HasAura(196408) &&
+                        spell && spell->m_targets.GetUnitTarget() && spell->m_targets.GetUnitTarget() != victim)
+                        return false;
+
                     Unit* warlock = nullptr;
                     Unit* pet = nullptr;
 
@@ -14340,13 +14346,12 @@ void Unit::ApplySpellImmune(uint32 spellId, uint32 op, uint32 type, bool apply)
 {
     if (apply)
     {
-        for (SpellImmuneList::iterator itr = m_spellImmune[op].begin(); itr != m_spellImmune[op].end(); ++itr)
+        for (SpellImmuneList::iterator itr = m_spellImmune[op].begin(); itr != m_spellImmune[op].end();)
         {
             if (itr->spellId == spellId && itr->type == type)
-            {
-                m_spellImmune[op].erase(itr);
-                itr = m_spellImmune[op].begin();
-            }
+                itr = m_spellImmune[op].erase(itr);
+            else
+                ++itr;
         }
         SpellImmune Immune;
         Immune.spellId = spellId;
@@ -14744,6 +14749,15 @@ MountCapabilityEntry const* Unit::GetMountCapability(uint32 mountType) const
     }
 
     return nullptr;
+}
+
+bool Unit::CanUseFlyingMountHere() const
+{
+    if (!GetCurrentAreaID()) // location not known: never start a flight
+        return false;
+
+    MountCapabilityEntry const* capability = GetMountCapability(248);
+    return capability && (capability->Flags & MOUNT_CAPABILITY_FLAG_FLYING);
 }
 
 void Unit::SetInCombatWith(Unit* enemy)

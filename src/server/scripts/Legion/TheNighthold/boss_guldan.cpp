@@ -305,8 +305,8 @@ MySpecialList<uint32> stormTimersNormal             {94000, 78600, 70000, 87000}
 MySpecialList<uint32> stormTimersHeroic             {84100, 68700, 61300, 76500};
 MySpecialList<uint32> stormTimersMythic             {57900, 51600, 64700, 57400};
 
-MySpecialList<uint32> darkTitanTimer                {95000, 90000, 150000, 90000};
-MySpecialList<uint32> nightOrbTimer                 {39000, 45000, 60000, 40000};
+MySpecialList<uint32> const darkTitanTimers         {95000, 90000, 150000, 90000};
+MySpecialList<uint32> const nightOrbTimers          {39000, 45000, 60000, 40000};
 
 Position const positionsOfStatues[4]
 {
@@ -343,7 +343,6 @@ public:
     {
         boss_guldanAI(Creature* creature) : BossAI(creature, DATA_GULDAN) 
         {
-            SetCorrectTimers();
             JustReachedHome();
             me->m_CombatDistance = 10;
             _introDone = false;
@@ -383,6 +382,7 @@ public:
                 souls.pop();
             
             _Reset();
+            SetCorrectTimers();
             me->RemoveAllAreaObjects();
             
             currentAdd = -1;
@@ -665,6 +665,11 @@ public:
                 case SPELL_EMPOWERED_EYE_OF_GULDAN:
                 {
                     Unit* vict = me->getVictim();
+                    if (!vict)
+                        vict = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0f, true);
+                    if (!vict)
+                        break;
+
                     for (uint8 i = 0; i < (spell->Id == SPELL_EMPOWERED_EYE_OF_GULDAN ? 1 : 3); ++i)
                         me->SummonCreature(spell->Id == SPELL_EYE_OF_GULDAN ? NPC_EYE_OF_GULDAN : NPC_EMPOWERED_EYE_OF_GULDAN, vict->GetPositionX() +frand(-7.0f, 7.0f), vict->GetPositionY() + frand(-7.0f, 7.0f), 465.93f);
                     break;
@@ -761,6 +766,9 @@ public:
                 case NPC_KURAZMAL:
                 case NPC_VETRIZ:
                 case NPC_DZORIKS:
+                    if (phase != PHASE_FIRST && phase != PHASE_PEREPHASE_1_TO_2) // summoned again in phase 2
+                        break;
+
                     ++addDies;
                     
                     me->RemoveAurasDueToSpell(spellsVisualCharging[addDies]);
@@ -1517,7 +1525,7 @@ Position const titansPos[4]
     {378.72f, 3133.25f, 314.56f, 3.13f}
 };
 
-MySpecialList<Position> spherePos
+MySpecialList<Position> const spherePositions
 {
     {250.15f, 3148.02f, 465.85f, 6.06f},
     {300.53f, 3170.00f, 465.85f, 4.16f},
@@ -1539,6 +1547,8 @@ public:
 
         bool isFlameOrSoulsever;
         uint8 darkTitanCasts;
+        MySpecialList<uint32> darkTitanTimer, nightOrbTimer;
+        MySpecialList<Position> spherePos;
 
         void IsSummonedBy(Unit*) override
         {
@@ -1553,6 +1563,9 @@ public:
             events.Reset();
             isFlameOrSoulsever = true;
             darkTitanCasts = 0;
+            darkTitanTimer = darkTitanTimers;
+            nightOrbTimer = nightOrbTimers;
+            spherePos = spherePositions;
         }
 
         void JustDied(Unit* who) override

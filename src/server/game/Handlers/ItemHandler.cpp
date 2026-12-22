@@ -978,7 +978,7 @@ void WorldSession::HandleSocketGems(WorldPackets::Item::SocketGems& packet)
                     itemTarget->SetDynamicValue(ITEM_DYNAMIC_FIELD_RELIC_TALENT_DATA, offset++, relicks[2].additionalThirdTier);
 
                     for (uint8 j = 0; j <= 5; ++j)
-                        if ((1 << j) & relicks[i + 2].firstTier)
+                        if ((1 << j) & relicks[2].firstTier)
                             itemTarget->AddOrRemoveSocketTalent(j, true, i + 2); // add new data
                 }
                 else

@@ -1479,36 +1479,38 @@ class spell_warl_eye_laser : public SpellScriptLoader
         {
             PrepareSpellScript(spell_warl_eye_laser_SpellScript);
 
+            // Only enemies with the warlock's own Doom 603, in line of sight (#249). The old search asked for Doom cast by the
+            // Darkglare itself (never true) and failed the cast even after picking a new target, and any warlock's Doom counted.
             SpellCastResult CheckCast()
             {
-                if (Unit* caster = GetCaster())
+                Unit* caster = GetCaster();
+                Unit* owner = caster ? caster->GetAnyOwner() : nullptr;
+                if (!owner)
+                    return SPELL_FAILED_BAD_IMPLICIT_TARGETS;
+
+                ObjectGuid ownerGUID = owner->GetGUID();
+                float maxRange = GetSpellInfo()->GetMaxRange(false, caster);
+                // Same range test as Spell::CheckRange, so an accepted target never fails there
+                auto isValidTarget = [caster, ownerGUID, maxRange](Unit* unit) -> bool
                 {
-                    if (Unit* target = GetExplTargetUnit())
-                        if (target->HasAura(603))
-                            return SPELL_CAST_OK;
+                    return unit->IsAlive() && unit->HasAura(603, ownerGUID) && caster->IsWithinCombatRange(unit, maxRange) &&
+                        caster->IsValidAttackTarget(unit) && caster->IsWithinLOSInMap(unit);
+                };
 
-                    if (Unit* owner = caster->GetAnyOwner())
-                    {
-                        if (owner->GetCountMyAura(603))
-                        {
-                            UnitList targets;
-                            Trinity::AnyUnitHavingBuffInObjectRangeCheck u_check(caster, owner, 40.0f, 603, false);
-                            Trinity::UnitListSearcher<Trinity::AnyUnitHavingBuffInObjectRangeCheck> searcher(caster, targets, u_check);
-                            Trinity::VisitNearbyObject(caster, 80, searcher);
+                if (Unit* target = GetExplTargetUnit())
+                    if (isValidTarget(target))
+                        return SPELL_CAST_OK;
 
-                            targets.remove_if(Trinity::UnitAuraCheck(false, 603, owner->GetGUID()));
-                            targets.sort(Trinity::UnitSortDistance(true, caster));
+                std::list<Unit*> targets;
+                caster->GetAttackableUnitListInRange(targets, maxRange);
+                targets.remove_if([&isValidTarget](Unit* unit) { return !isValidTarget(unit); });
 
-                            if (targets.size() > 1)
-                                targets.resize(1);
+                if (targets.empty())
+                    return SPELL_FAILED_BAD_IMPLICIT_TARGETS;
 
-                            if (!targets.empty())
-                                GetSpell()->m_targets.SetUnitTarget(Trinity::Containers::SelectRandomContainerElement(targets));
-                        }
-                    }
-                }
-
-                return SPELL_FAILED_BAD_IMPLICIT_TARGETS;
+                targets.sort(Trinity::UnitSortDistance(true, caster));
+                GetSpell()->m_targets.SetUnitTarget(targets.front());
+                return SPELL_CAST_OK;
             }
 
             void Register() override

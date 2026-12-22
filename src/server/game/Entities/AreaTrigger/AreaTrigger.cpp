@@ -659,10 +659,16 @@ void AreaTrigger::Update(uint32 p_time)
             _updateDelay -= p_time;
         else
         {
+            uint32 overshoot = p_time - _updateDelay;
             if (_caster && m_spellInfo && m_spellInfo->HasAttribute(SPELL_ATTR5_HASTE_AFFECT_TICK_AND_CASTTIME))
                 _updateDelay = int32(atInfo.updateDelay * _caster->GetFloatValue(UNIT_FIELD_MOD_SPELL_HASTE));
             else
                 _updateDelay = atInfo.updateDelay;
+
+            // Starfall must hit nine times in 8 s whatever the map update step is, so it keeps the time it was late (#249)
+            if (GetSpellId() == 191034 && overshoot < _updateDelay)
+                _updateDelay -= overshoot;
+
             ActionOnUpdate(p_time);
         }
     }
