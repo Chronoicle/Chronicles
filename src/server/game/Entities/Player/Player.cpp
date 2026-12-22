@@ -33749,12 +33749,14 @@ void Player::SendEquipmentSetList()
 void Player::SetEquipmentSet(EquipmentSetInfo::EquipmentSetData const& newEqSet)
 {
     uint64 setGuid = newEqSet.Guid;
+    uint32 setId = newEqSet.SetID;
     if (setGuid)
     {
         // a set the client changes is one of ours, of the same kind
         EquipmentSetContainer::const_iterator itr = _equipmentSets.find(setGuid);
         if (itr == _equipmentSets.end() || itr->second.State == EQUIPMENT_SET_DELETED || itr->second.Data.Type != newEqSet.Type)
             return;
+        setId = itr->second.Data.SetID;     // the saved row is found by it, so it stays
     }
     else
         setGuid = sObjectMgr->GenerateEquipmentSetGuid();
@@ -33763,6 +33765,7 @@ void Player::SetEquipmentSet(EquipmentSetInfo::EquipmentSetData const& newEqSet)
     EquipmentSetInfo& eqSlot = _equipmentSets[setGuid];
     eqSlot.Data = newEqSet;
     eqSlot.Data.Guid = setGuid;
+    eqSlot.Data.SetID = setId;
 
     if (!newEqSet.Guid)
     {
