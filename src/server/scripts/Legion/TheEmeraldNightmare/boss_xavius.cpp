@@ -1096,8 +1096,6 @@ class spell_xavius_nightmare_torment_alt_power : public AuraScript
 {
     PrepareAuraScript(spell_xavius_nightmare_torment_alt_power);
 
-    bool madnes = false;
-
     void OnTick(AuraEffect const* aurEff)
     {
         if (!GetCaster())
@@ -1106,9 +1104,6 @@ class spell_xavius_nightmare_torment_alt_power : public AuraScript
         if (auto player = GetCaster()->ToPlayer())
         {
             uint8 altPower = player->GetPower(POWER_ALTERNATE);
-
-            if (altPower < 100 && madnes)
-                madnes = false;
 
             if (altPower >= 33 && altPower < 66 && !player->HasAura(SPELL_INSANITY_LEVEL_1))
                 player->CastSpell(player, SPELL_INSANITY_LEVEL_1, true);
@@ -1120,11 +1115,8 @@ class spell_xavius_nightmare_torment_alt_power : public AuraScript
             else if (altPower < 66 && player->HasAura(SPELL_INSANITY_LEVEL_2))
                 player->RemoveAurasDueToSpell(SPELL_INSANITY_LEVEL_2);
 
-            if (altPower >= 100 && !madnes)
-            {
-                madnes = true;
+            if (altPower >= 100 && player->IsAlive() && !player->HasAura(SPELL_DESCENT_INTO_MADNESS) && !player->HasAura(SPELL_CORRUPTION_MADNESS))
                 player->CastSpell(player, SPELL_DESCENT_INTO_MADNESS, true);
-            }
         }
     }
 
