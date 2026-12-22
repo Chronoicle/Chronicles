@@ -33748,34 +33748,36 @@ void Player::SendEquipmentSetList()
 
 void Player::SetEquipmentSet(EquipmentSetInfo::EquipmentSetData const& newEqSet)
 {
-    if (newEqSet.Guid != 0)
+    uint64 setGuid = newEqSet.Guid;
+    uint32 setId = newEqSet.SetID;
+    if (setGuid)
     {
-        EquipmentSetInfo& eqSlot = _equipmentSets[newEqSet.Guid];
-        EquipmentSetUpdateState oldState = eqSlot.State;
-        eqSlot.Data = newEqSet;
-        EquipmentSetContainer::const_iterator itr = _equipmentSets.find(newEqSet.SetID);
-        if (itr == _equipmentSets.end() || itr->second.Data.Guid != newEqSet.Guid)
-        {
-            eqSlot.State = EQUIPMENT_SET_CHANGED;
+        // a set the client changes is one of ours, of the same kind
+        EquipmentSetContainer::const_iterator itr = _equipmentSets.find(setGuid);
+        if (itr == _equipmentSets.end() || itr->second.State == EQUIPMENT_SET_DELETED || itr->second.Data.Type != newEqSet.Type)
             return;
-        }
+        setId = itr->second.Data.SetID;     // the saved row is found by it, so it stays
     }
+    else
+        setGuid = sObjectMgr->GenerateEquipmentSetGuid();
 
-    EquipmentSetInfo& eqSlot = _equipmentSets[newEqSet.Guid];
-    EquipmentSetUpdateState oldState = eqSlot.State;
+    // the key is always the set's guid: a second entry for one set would insert it twice, which rolls back the whole character save
+    EquipmentSetInfo& eqSlot = _equipmentSets[setGuid];
     eqSlot.Data = newEqSet;
-    if (eqSlot.Data.Guid == 0)
-    {
-        eqSlot.Data.Guid = sObjectMgr->GenerateEquipmentSetGuid();
+    eqSlot.Data.Guid = setGuid;
+    eqSlot.Data.SetID = setId;
 
+    if (!newEqSet.Guid)
+    {
+        // State stays EQUIPMENT_SET_NEW until it is saved
         WorldPackets::EquipmentSet::EquipmentSetID data;
         data.GUID = eqSlot.Data.Guid;
         data.SetID = eqSlot.Data.SetID;
         data.Type = eqSlot.Data.Type;
         SendDirectMessage(data.Write());
     }
-
-    eqSlot.State = oldState == EQUIPMENT_SET_NEW ? EQUIPMENT_SET_NEW : EQUIPMENT_SET_CHANGED;
+    else if (eqSlot.State != EQUIPMENT_SET_NEW)
+        eqSlot.State = EQUIPMENT_SET_CHANGED;
 }
 
 void Player::_SaveEquipmentSets(CharacterDatabaseTransaction& trans)
