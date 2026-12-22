@@ -2,6 +2,10 @@
 
 Format: `date — who — what — status — undo`. Core code changes are also git commits in `~/LegionCore`.
 
+## 2026-12-22
+
+- Claude (Christian's lead session) - SQL 12:03 UTC (owner "yes load it without discount"): `fix_64_uwow_catalogue.sql` (#64, #216): uwow's shop catalogue at normal prices, 3,391 products in 53 categories. No restart, the shop stays closed to players. Backup `chronicles-20261222T1203Z.sql.gz`. Not tested in game. Undo: `undo_64_uwow_catalogue.sql`.
+
 ## 2026-12-21
 
 - Claude (Christian's lead session) - restart 22:35 UTC (owner "restart now", 1 online): `main` at ea6f270. 54 `spell_area` rows #367 (PR #376, SQL), first forge AP and Dreadblades #368 (PR #374, SQL + C++), mission quest chains #369 (PR #372), Suramar Insurrection #370 (PR #373, SQL), mission rewards and raid missions #371 (PR #375, C++ + schema SQL: `mission_reward` key is now UNIQUE(MissionID, RewardItemID, CurrencyID)). Binary sha256 `a3d9564e30b01fa3...`. Backup `chronicles-20261221T2234Z.sql.gz`. All Codex-reviewed; not tested in game. Undo: `worldserver.bak-ea6f270-20261221-2235`, plus `undo_367_...`, `undo_368_...`, `undo_370_...`, `undo_371_...` (undo 371 needs the old core: restore the binary first).
