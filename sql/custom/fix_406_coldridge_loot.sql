@@ -1,7 +1,7 @@
--- Issue #406: quest items 49747 Boar Haunch, 49748 Ragged Wolf Hide and 49751 (Make Hay While the Sun Shines) dropped
+-- Issue #406: quest items 49747 Boar Haunch, 49748 Ragged Wolf Hide and 49751 Priceless Rockjaw Artifact dropped
 -- from dozens of unrelated creatures (Rockjaw Goon 37073, Ragged Young Wolf 705 for the haunch, Small Crag Boar 708
 -- for the hide, ...). The rows come from sniff cross-contamination: chances of 0.003-1.5 percent next to the real
--- sources (708 haunch 39 percent; 704 and 705 hide 64-70 percent; 37105 hay 91 percent). All are QuestRequired rows.
+-- sources (708 haunch 39 percent; 704 and 705 hide 64-70 percent; 37105 artifact 91 percent). All are QuestRequired rows.
 -- Delete exactly these 94 reviewed (Entry, Item) rows, nothing else (owner approved 2026-12-22); keep only the real source rows. Undo: sql/custom/undo_406_coldridge_loot.sql. Live after a worldserver restart.
 DELETE FROM world.creature_loot_template WHERE (Entry, Item) IN (
   (475, 49747), (704, 49747), (705, 49747), (706, 49747), (808, 49747), (946, 49747),
