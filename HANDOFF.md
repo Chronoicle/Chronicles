@@ -81,7 +81,7 @@ Confirmed and not started: #275 spell charges ignore haste while recharging (nee
 
 ## Open from the move (content the rebuilt database lost)
 
-- #216 shop: catalogue held back, shop stays closed.
+- #216 shop: catalogue held back, shop stays closed. The window follows uwow's four layouts since #64 (from the owner's recording of 2026-12-22). `sql/custom/fix_64_shop_old_token.sql` adds `auth.donate_products.old_token` (normal price while on sale) and must run before a worldserver build with this change starts. The addon ships through the launcher manifest. Not tested in game yet.
 - #217 party bots: command registrations and test roster to verify.
 - #215 auction house bot: market price table empty.
 - #218 arena: `.challenge` registration to verify.

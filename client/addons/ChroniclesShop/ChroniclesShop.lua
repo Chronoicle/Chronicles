@@ -26,15 +26,13 @@ local ICON = "Interface\\Icons\\"
 local COIN_ICON = ICON .. "INV_Enchant_EssenceEternalLarge"
 local COIN = "|T" .. COIN_ICON .. ":16:16:0:0:64:64:5:59:5:59|t"   -- after every price
 local STORE_ART = "Interface\\Store\\Store-Main"   -- Blizzard's store art, texcoords from Blizzard_StoreUIPatchwerk.xml
-local ROW_HEIGHT = 50
-local ROW_WIDTH = 516
-local ROW_WIDTH_WIDE = 750   -- lists without anything to preview hide the preview panel
-local CARD_WIDTH, CARD_HEIGHT = 254, 64   -- two cards per line
-local BANNER_HEIGHT = 176   -- room for a "You will receive" list of 5-6 lines
-local LIST_HEIGHT = 496     -- height of the insets
-local PREVIEW_WIDTH = 230   -- the 3D preview on the right; the window stays within 1024 wide at UI scale 1
-local TABS_WIDTH = 540
-local CAT_HEIGHT = 34
+local LIST_HEIGHT = 622      -- height of the insets; the window is 1000 x 670 (the screen is at least 1024 x 768 units)
+local LIST_WIDTH = 752       -- width of the right inset
+local ROW_HEIGHT, ROW_WIDTH = 50, 710
+local CARD_HEIGHT, CARD_WIDTH = 69, 292     -- lists with a preview: one narrow column left of it
+local BANNER_HEIGHT = 176    -- room for a "You will receive" list of 5-6 lines
+local PREVIEW_WIDTH = 416
+local CAT_HEIGHT = 43
 local PERKS_CAT = -1        -- the perks editor's own category (the server lists no perks, they come through PERKS)
 local VISIBLE_CATS = math.floor((LIST_HEIGHT - 20) / CAT_HEIGHT)
 local FLAG_KNOWN, FLAG_NEW = 1, 2
@@ -94,11 +92,15 @@ local TYPE_ICONS = {
 }
 local UNKNOWN_ICON = ICON .. "INV_Misc_QuestionMark"
 local EMPTY_SLOT = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+local PREVIEW_ART = "Interface\\DressUpFrame\\DressingRoom" .. select(2, UnitClass("player"))   -- your class's hall
+local ARTIFACT_ART = "Interface\\Glues\\LoadingScreens\\LoadScreen_MageArtifact"
+local FRAME_ART = "Interface\\Transmogrify\\"   -- the purple border around the artifact picture
 local LOGOUT_TEXT = "Log out to the character screen to use it."
 local NOART_TEXT = "You must have an artifact weapon equipped."
 
--- products shown as cards (with the preview) instead of rows: titles, mounts and pets, morphs, anything with a display
-local CARD_TYPES = { [TYPE_TITLE] = true, [TYPE_SPELL] = true, [TYPE_MORPH] = true }
+-- products shown as cards with the preview instead of rows: mounts and pets, morphs, hidden artifact appearances,
+-- anything with a display; also a list of nothing but wearable items at a fixed item level (transmog)
+local CARD_TYPES = { [TYPE_SPELL] = true, [TYPE_MORPH] = true, [TYPE_QUEST] = true }
 
 local FAIL_TEXT = {
     NOFUNDS = "You don't have enough tokens.",
@@ -211,6 +213,11 @@ local function OnSale(p)
     return p.old ~= nil and p.old > p.price
 end
 
+-- "-30%"; a small or huge discount never reads -0% or -100%
+local function Discount(p)
+    return ("-%d%%"):format(math.min(math.max(100 - p.price / p.old * 100 + 0.5, 1), 99))
+end
+
 -- the price of a product; on sale the normal price in grey before it
 local function ProductPrice(p)
     return OnSale(p) and ("|cff808080%d|r |cff20ff20%d|r %s"):format(p.old, p.price, COIN) or Price(p.price)
@@ -242,6 +249,13 @@ local function RoundIcon(parent, size)
     StoreTexture(f, "OVERLAY", 0.84765625, 0.91894531, 0.37304688, 0.44335938):SetAllPoints()
     f.SetIcon = function(self, path) SetPortraitToTexture(self.icon, path) end
     return f
+end
+
+local function Strike(parent, text)
+    local line = StoreTexture(parent, "OVERLAY", 0.93457031, 0.96484375, 0.14257813, 0.15136719)
+    line:SetPoint("LEFT", text, -2, 0)
+    line:SetPoint("RIGHT", text, 2, 0)
+    line:SetHeight(9)
 end
 
 local function Background(frame, alpha)
@@ -277,7 +291,7 @@ end
 
 -- ---------------------------------------------------------------- window
 local frame = CreateFrame("Frame", "ChroniclesShopFrame", UIParent, "PortraitFrameTemplate")
-frame:SetSize(1000, 544)
+frame:SetSize(1000, 670)
 frame:SetPoint("CENTER")
 frame:SetFrameStrata("DIALOG")
 frame:SetToplevel(true)
@@ -300,26 +314,33 @@ balanceCoin:SetIcon(COIN_ICON)
 
 local left = CreateFrame("Frame", "$parentLeftInset", frame, "InsetFrameTemplate")
 left:SetPoint("TOPLEFT", 4, -44)
-left:SetSize(192, LIST_HEIGHT)
+left:SetSize(236, LIST_HEIGHT)
 local leftArt = StoreTexture(left, "BACKGROUND", 0.00097656, 0.18261719, 0.46289063, 0.93652344)   -- store-category-bg
 leftArt:SetPoint("TOPLEFT", 3, -3)
 leftArt:SetPoint("BOTTOMRIGHT", -3, 3)
 
-local preview = CreateFrame("Frame", "$parentPreviewInset", frame, "InsetFrameTemplate")
-preview:SetPoint("TOPRIGHT", -6, -44)
-preview:SetSize(PREVIEW_WIDTH, LIST_HEIGHT)
-preview.name = preview:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-preview.name:SetPoint("TOPLEFT", 10, -12)
-preview.name:SetPoint("TOPRIGHT", -10, -12)
-preview.icon = preview:CreateTexture(nil, "ARTWORK")
-preview.icon:SetSize(64, 64)
-preview.icon:SetPoint("CENTER")
+local right = CreateFrame("Frame", "$parentRightInset", frame, "InsetFrameTemplate")
+right:SetPoint("TOPRIGHT", -6, -44)
+right:SetSize(LIST_WIDTH, LIST_HEIGHT)
+
+-- the right part of the inset below the tabs, for lists with something to see; its top follows the tabs (UpdateRows)
+local preview = CreateFrame("Frame", nil, right)
+preview:SetPoint("BOTTOMRIGHT", -4, 4)
+preview:SetWidth(PREVIEW_WIDTH)
+preview:Hide()
+local hall = preview:CreateTexture(nil, "BACKGROUND")
+hall:SetTexture(PREVIEW_ART)
+hall:SetTexCoord(0, 0.9375, 0, 0.9765625)
+hall:SetAllPoints()
+preview.none = preview:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+preview.none:SetPoint("CENTER")
+preview.none:SetText("Preview not available")
 
 -- your own character wearing the item, or the mount, pet or morph; drag with the left button to turn it
 -- ponytail: no zoom or panning, add mouse wheel -> SetCamDistanceScale if players want a closer look
 local model = CreateFrame("DressUpModel", nil, preview)
-model:SetPoint("TOPLEFT", 4, -56)
-model:SetPoint("BOTTOMRIGHT", -4, 38)
+model:SetPoint("TOPLEFT", 4, -4)
+model:SetPoint("BOTTOMRIGHT", -4, 64)
 model:EnableMouse(true)
 model:Hide()
 model:SetScript("OnMouseDown", function(self, button)
@@ -337,49 +358,53 @@ end)
 
 local function PreviewButton(text, width)
     local b = CreateFrame("Button", nil, preview, "UIPanelButtonTemplate")
-    b:SetSize(width, 24)
+    b:SetSize(width, 34)
+    b:SetNormalFontObject("GameFontNormalLarge")
+    b:SetHighlightFontObject("GameFontHighlightLarge")
     b:SetText(text)
     b:Hide()
     return b
 end
-preview.buy = PreviewButton("Purchase", 140)
-preview.buy:SetPoint("BOTTOM", 0, 8)
+preview.buy = PreviewButton("Purchase", 172)
+preview.buy:SetPoint("BOTTOM", 0, 24)
 preview.buy:SetScript("OnClick", function() ShowConfirm(previewed) end)
-preview.use = PreviewButton("Use", 100)
-preview.use:SetPoint("BOTTOMRIGHT", preview, "BOTTOM", -3, 8)
+preview.use = PreviewButton("Use", 130)
+preview.use:SetPoint("BOTTOMRIGHT", preview, "BOTTOM", -4, 24)
 preview.use:SetScript("OnClick", function()
     local p = previewed
     Request({ kind = "morph", product = p }, function(reqId) return "MORPH " .. p.id .. " " .. reqId end)
 end)
-preview.remove = PreviewButton("Remove", 100)
-preview.remove:SetPoint("BOTTOMLEFT", preview, "BOTTOM", 3, 8)
+preview.remove = PreviewButton("Remove", 130)
+preview.remove:SetPoint("BOTTOMLEFT", preview, "BOTTOM", 4, 24)
 preview.remove:SetScript("OnClick", function()
     Request({ kind = "morph" }, function(reqId) return "MORPH 0 " .. reqId end)
 end)
 
-local right = CreateFrame("Frame", "$parentRightInset", frame, "InsetFrameTemplate")
-right:SetPoint("TOPLEFT", 198, -44)
-
--- wide = the list takes the preview's place, for lists with nothing to preview (services, currency, premium)
-local wide
-local function SetWide(on)
-    if wide == on then return end
-    wide = on
-    preview:SetShown(not on)
-    if on then
-        right:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT")
-    else
-        right:SetPoint("BOTTOMRIGHT", preview, "BOTTOMLEFT", -2, 0)
-    end
-end
-SetWide(false)
+-- shows only the previewed item on your character, without what you wear
+local bare = false
+preview.strip = CreateFrame("Button", nil, preview)
+preview.strip:SetFrameLevel(model:GetFrameLevel() + 2)
+preview.strip:SetSize(38, 38)
+preview.strip:SetPoint("TOPRIGHT", -12, -12)
+preview.strip:SetNormalTexture(ICON .. "INV_Chest_Cloth_17")
+preview.strip:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+preview.strip:SetScript("OnClick", function()
+    bare = not bare
+    Preview(previewed)
+end)
+preview.strip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText("Show or hide your armor")
+    GameTooltip:Show()
+end)
+preview.strip:SetScript("OnLeave", GameTooltip_Hide)
 
 local status = right:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-status:SetPoint("CENTER")
 
+-- its right edge is set with the preview (SetPreviewShown)
 local scroll = CreateFrame("ScrollFrame", "$parentList", right, "FauxScrollFrameTemplate")
 scroll:SetPoint("TOPLEFT", 0, -listTop)
-scroll:SetPoint("BOTTOMRIGHT", -30, 8)
+status:SetPoint("CENTER", scroll)
 scroll.lineHeight = ROW_HEIGHT
 scroll:SetScript("OnVerticalScroll", function(self, offset)
     FauxScrollFrame_OnVerticalScroll(self, offset, self.lineHeight, UpdateRows)
@@ -390,11 +415,17 @@ local function ResetScroll()
     scroll.ScrollBar:SetValue(0)
 end
 
+local function SetPreviewShown(on)
+    preview:SetShown(on)
+    scroll:SetPoint("BOTTOMRIGHT", on and -PREVIEW_WIDTH - 30 or -30, 8)
+end
+SetPreviewShown(false)
+
 -- filters the shown list by name as you type; Escape clears it (a second Escape closes the shop)
 -- ponytail: only the shown category's list, a shop-wide search needs a SEARCH command on the server
 local search = CreateFrame("EditBox", "$parentSearch", frame, "SearchBoxTemplate")
-search:SetSize(180, 20)
-search:SetPoint("BOTTOMRIGHT", preview, "TOPLEFT", -6, 1)   -- not on the wide list's corner: the balance is there
+search:SetSize(200, 20)
+search:SetPoint("BOTTOMLEFT", right, "TOPLEFT", 10, 1)
 search:SetAutoFocus(false)
 search:SetScript("OnEscapePressed", function(self)
     self:SetText("")
@@ -411,7 +442,7 @@ end)
 -- taints it and blocks Blizzard's unit menu actions (Set Focus, raid marks)
 local ilvlBar = CreateFrame("Frame", nil, frame)
 ilvlBar:SetSize(170, 22)
-ilvlBar:SetPoint("RIGHT", search, "LEFT", -10, 0)
+ilvlBar:SetPoint("LEFT", search, "RIGHT", 10, 0)
 ilvlBar:Hide()
 ilvlBar.text = ilvlBar:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 ilvlBar.text:SetPoint("CENTER")
@@ -476,12 +507,13 @@ local function RowOnEnter(self)
     end
 end
 
--- with the preview panel a click previews (Purchase is below the preview), in a wide list it buys
+-- a row is bought with a click (after the confirmation); Ctrl or Shift + click an item: dressing room or chat link
 local function RowOnClick(self)
-    if not wide then
-        Preview(self.product)
-    elseif not self.product.known and not pending then
-        ShowConfirm(self.product)
+    local p = self.product
+    if p.link and IsModifiedClick() then
+        HandleModifiedItemClick(select(2, GetItemInfo(p.link)))
+    elseif not p.known and not pending then
+        ShowConfirm(p)
     end
 end
 
@@ -489,7 +521,7 @@ local function Row(i)
     local row = rows[i]
     if row then return row end
     row = CreateFrame("Button", nil, right)   -- not in the scroll frame: FauxScrollFrame_Update hides it for short lists
-    row:SetHeight(ROW_HEIGHT - 6)
+    row:SetSize(ROW_WIDTH, ROW_HEIGHT - 6)
     Background(row, 0.5)
     for _, edge in ipairs({ "TOP", "BOTTOM" }) do
         local line = row:CreateTexture(nil, "BORDER")
@@ -507,9 +539,10 @@ local function Row(i)
     iconFrame:SetVertexColor(0.6, 0.55, 0.5)
     iconFrame:SetAllPoints(row.icon)
     row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    row.name:SetPoint("LEFT", row.icon, "RIGHT", 12, 0)
     row.name:SetJustifyH("LEFT")
-    row.ilvl = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    row.ilvl:SetPoint("TOPLEFT", row.icon, "RIGHT", 10, -3)
+    row.ilvl = row:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    row.ilvl:SetPoint("LEFT", 330, 0)
     row.known = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")   -- instead of the price: nothing to buy
     row.known:SetPoint("RIGHT", -14, 0)
     -- from the right: coin, price, and on sale the normal price struck through and the green discount
@@ -524,10 +557,7 @@ local function Row(i)
     row.sale:SetAllPoints()
     row.sale.old = row.sale:CreateFontString(nil, "ARTWORK", "GameFontDisable")
     row.sale.old:SetPoint("RIGHT", row.sell.price, "LEFT", -6, 0)
-    local strike = StoreTexture(row.sale, "OVERLAY", 0.93457031, 0.96484375, 0.14257813, 0.15136719)
-    strike:SetPoint("LEFT", row.sale.old, -2, 0)
-    strike:SetPoint("RIGHT", row.sale.old, 2, 0)
-    strike:SetHeight(9)
+    Strike(row.sale, row.sale.old)
     local badge = StoreTexture(row.sale, "BORDER", 0.32910156, 0.36230469, 0.69238281, 0.71386719)
     badge:SetSize(58, 22)
     badge:SetPoint("RIGHT", -142, 0)
@@ -540,50 +570,91 @@ local function Row(i)
     return row
 end
 
+-- the price in w.sell; on sale green, with the normal price struck through in w.sale
+local function FillPrice(w, p)
+    local sale = OnSale(p)
+    w.sell.price:SetText(p.price)
+    w.sale:SetShown(sale)
+    w.sale.old:SetText(sale and p.old or "")
+    if sale then
+        w.sell.price:SetTextColor(0.13, 1, 0.13)
+    else
+        w.sell.price:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
+    end
+end
+
 local function FillRow(row, p)
     local icon, name, r, g, b = Describe(p)
     row.icon:SetTexture(icon)
     row.name:SetText(p.new and name .. " " .. NEW_TAG or name)
     row.name:SetTextColor(r, g, b)
-    row:SetWidth(wide and ROW_WIDTH_WIDE or ROW_WIDTH)
-    row.name:SetPoint("LEFT", row.icon, "RIGHT", 10, p.ilvl > 0 and 8 or 0)
-    row.name:SetSize(wide and 440 or 240, p.ilvl > 0 and 14 or 28)
-    row.ilvl:SetText(p.ilvl > 0 and "Item level " .. p.ilvl or "")
+    row.name:SetSize(p.ilvl > 0 and 260 or 440, 30)
+    row.ilvl:SetText(p.ilvl > 0 and p.ilvl or "")
     row.known:SetText(KnownText(p))
     row.known:SetShown(p.known)
     row.sell:SetShown(not p.known)
-    row.sell.price:SetText(p.price)
-    row.sale:SetShown(OnSale(p))
-    if OnSale(p) then
-        row.sell.price:SetTextColor(0.13, 1, 0.13)
-        row.sale.old:SetText(p.old)
-        row.sale.percent:SetText(("-%d%%"):format(100 - p.price / p.old * 100 + 0.5))
+    row.sale.percent:SetText(OnSale(p) and Discount(p) or "")
+    FillPrice(row, p)
+end
+
+local function CardOnClick(self)
+    if self.product.link and IsModifiedClick() then
+        RowOnClick(self)
     else
-        row.sell.price:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
+        Preview(self.product)
     end
 end
 
--- a card: icon, name (two lines), price or Already Known / Owned; a click previews it, Purchase is under the preview
+-- a card: the icon with the discount under it, then a box with the name (two lines) and the price, Already Known or
+-- Owned; a click previews it, Purchase is under the preview
 local function Card(i)
     local card = cards[i]
     if card then return card end
     card = CreateFrame("Button", nil, right)
-    card:SetSize(CARD_WIDTH, CARD_HEIGHT - 6)
-    Background(card, 0.5)
-    card:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    card:SetSize(CARD_WIDTH, CARD_HEIGHT - 5)
     card.icon = card:CreateTexture(nil, "ARTWORK")
-    card.icon:SetSize(40, 40)
-    card.icon:SetPoint("LEFT", 6, 0)
-    card.name = card:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    card.name:SetPoint("TOPLEFT", card.icon, "TOPRIGHT", 8, 2)
-    card.name:SetSize(CARD_WIDTH - 62, 28)
+    card.icon:SetSize(44, 44)
+    card.icon:SetPoint("TOPLEFT", 4, -2)
+    card.percent = card:CreateFontString(nil, "ARTWORK", "GameFontGreen")
+    card.percent:SetPoint("TOP", card.icon, "BOTTOM", 0, -3)
+    local box = CreateFrame("Frame", nil, card)
+    box:SetPoint("TOPLEFT", 54, 0)
+    box:SetPoint("BOTTOMRIGHT")
+    Background(box, 0.6)
+    card.selected = StoreTexture(box, "BORDER", 0.73535156, 0.90332031, 0.46289063, 0.49609375)
+    card.hover = StoreTexture(box, "BORDER", 0.00097656, 0.16894531, 0.93847656, 0.97167969)
+    for _, tex in ipairs({ card.selected, card.hover }) do
+        tex:SetAllPoints()
+        tex:SetBlendMode("ADD")
+    end
+    card.hover:Hide()
+    card.name = box:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    card.name:SetPoint("TOPLEFT", 8, -6)
+    card.name:SetSize(CARD_WIDTH - 70, 28)
     card.name:SetJustifyH("LEFT")
     card.name:SetJustifyV("TOP")
-    card.price = card:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    card.price:SetPoint("BOTTOMRIGHT", -8, 5)
-    card:SetScript("OnClick", RowOnClick)
-    card:SetScript("OnEnter", RowOnEnter)
-    card:SetScript("OnLeave", GameTooltip_Hide)
+    card.known = box:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    card.known:SetPoint("BOTTOMRIGHT", -10, 8)
+    card.sell = CreateFrame("Frame", nil, box)
+    card.sell:SetAllPoints()
+    card.sell.coin = RoundIcon(card.sell, 24)
+    card.sell.coin:SetPoint("BOTTOMRIGHT", -8, 4)
+    card.sell.coin:SetIcon(COIN_ICON)
+    card.sell.price = card.sell:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    card.sell.price:SetPoint("RIGHT", card.sell.coin, "LEFT", -5, 0)
+    card.sale = CreateFrame("Frame", nil, card.sell)
+    card.sale.old = card.sale:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    card.sale.old:SetPoint("RIGHT", card.sell.price, "LEFT", -6, 0)
+    Strike(card.sale, card.sale.old)
+    card:SetScript("OnClick", CardOnClick)
+    card:SetScript("OnEnter", function(self)
+        self.hover:Show()
+        RowOnEnter(self)
+    end)
+    card:SetScript("OnLeave", function(self)
+        self.hover:Hide()
+        GameTooltip:Hide()
+    end)
     cards[i] = card
     return card
 end
@@ -593,7 +664,13 @@ local function FillCard(card, p)
     card.icon:SetTexture(icon)
     card.name:SetText(p.new and name .. " " .. NEW_TAG or name)
     card.name:SetTextColor(r, g, b)
-    card.price:SetText(p.known and KnownText(p) or ProductPrice(p))
+    card.selected:SetShown(previewed ~= nil and previewed.id == p.id)
+    card.known:SetText(KnownText(p))
+    card.known:SetShown(p.known)
+    card.sell:SetShown(not p.known)
+    local sale = OnSale(p) and not p.known
+    card.percent:SetText(sale and Discount(p) or "")
+    FillPrice(card, p)
 end
 
 -- a starter pack: name, "You will receive:" and its parts, price, Buy Now.
@@ -644,30 +721,69 @@ local function FillBanner(banner, p)
     banner.buy:SetEnabled(not pending)
 end
 
--- list modes drawn in the scrolling list: widget pool, maker, filler, line height, widgets per line, width
+-- list modes drawn in the scrolling list: widget pool, maker, filler, line height
 local LIST_MODES = {
-    rows = { pool = rows, make = Row, fill = FillRow, height = ROW_HEIGHT, perLine = 1, width = ROW_WIDTH },
-    cards = { pool = cards, make = Card, fill = FillCard, height = CARD_HEIGHT, perLine = 2, width = CARD_WIDTH + 8 },
-    bundles = { pool = banners, make = Banner, fill = FillBanner, height = BANNER_HEIGHT, perLine = 1, width = ROW_WIDTH },
+    rows = { pool = rows, make = Row, fill = FillRow, height = ROW_HEIGHT },
+    cards = { pool = cards, make = Card, fill = FillCard, height = CARD_HEIGHT },
+    bundles = { pool = banners, make = Banner, fill = FillBanner, height = BANNER_HEIGHT },
 }
 
 -- ---------------------------------------------------------------- artifact levels (type 10)
 local artPanel = CreateFrame("Frame", nil, right)
 artPanel:SetPoint("BOTTOMRIGHT", -8, 8)
 artPanel:Hide()
-Background(artPanel, 0.5)
-artPanel.icon = artPanel:CreateTexture(nil, "ARTWORK")
-artPanel.icon:SetSize(48, 48)
-artPanel.icon:SetPoint("TOPLEFT", 20, -20)
-artPanel.name = artPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-artPanel.name:SetPoint("LEFT", artPanel.icon, "RIGHT", 12, 0)
-artPanel.warning = artPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-artPanel.warning:SetPoint("TOP", 0, -100)
+local artwork = artPanel:CreateTexture(nil, "BACKGROUND")
+artwork:SetTexture(ARTIFACT_ART)
+artwork:SetTexCoord(0.523, 0.882, 0.30, 0.84)
+artwork:SetPoint("TOPLEFT", 12, -12)
+artwork:SetPoint("BOTTOMRIGHT", -12, 12)
+local FRAME_CORNERS = {   -- point -> top and bottom texcoord, offset
+    TOPLEFT = { 0.00195313, 0.12695313, -4, 4 },
+    TOPRIGHT = { 0.38476563, 0.50781250, 4, 4 },
+    BOTTOMLEFT = { 0.25781250, 0.38085938, -4, -4 },
+    BOTTOMRIGHT = { 0.13085938, 0.25390625, 4, -4 },
+}
+-- the border: four tiled edges below four corners; texcoords from Blizzard's EtherealFrameTemplate (UIPanelTemplates.xml)
+for _, e in ipairs({ { "TOPLEFT", "TOPRIGHT", 0.40625, 0.765625 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0.015625, 0.375 } }) do
+    local edge = artPanel:CreateTexture(nil, "BORDER")
+    edge:SetTexture(FRAME_ART .. "HorizontalTiles", true)
+    edge:SetTexCoord(0, 1, e[3], e[4])
+    edge:SetHorizTile(true)
+    edge:SetHeight(23)
+    edge:SetPoint(e[1])
+    edge:SetPoint(e[2])
+end
+for _, e in ipairs({ { "TOPLEFT", "BOTTOMLEFT", 0.40625, 0.765625 }, { "TOPRIGHT", "BOTTOMRIGHT", 0.015625, 0.375 } }) do
+    local edge = artPanel:CreateTexture(nil, "BORDER")
+    edge:SetTexture(FRAME_ART .. "VerticalTiles", nil, true)
+    edge:SetTexCoord(e[3], e[4], 0, 1)
+    edge:SetVertTile(true)
+    edge:SetWidth(23)
+    edge:SetPoint(e[1])
+    edge:SetPoint(e[2])
+end
+for point, c in pairs(FRAME_CORNERS) do
+    local corner = artPanel:CreateTexture(nil, "ARTWORK")
+    corner:SetTexture(FRAME_ART .. "Textures")
+    corner:SetTexCoord(0.0078125, 0.5078125, c[1], c[2])
+    corner:SetSize(64, 64)
+    corner:SetPoint(point, c[3], c[4])
+end
+local artBox = CreateFrame("Frame", nil, artPanel)
+artBox:SetSize(480, 270)
+artBox:SetPoint("CENTER")
+Background(artBox, 0.7)
+artPanel.name = artBox:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+artPanel.name:SetPoint("TOP", 0, -22)
+artPanel.level = artBox:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+artPanel.level:SetPoint("TOP", artPanel.name, "BOTTOM", 0, -12)
+artPanel.warning = artBox:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+artPanel.warning:SetPoint("TOP", 0, -66)
 artPanel.warning:SetTextColor(1, 0.3, 0.3)
 artPanel.warning:SetText(NOART_TEXT)
-artPanel.label = artPanel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-artPanel.label:SetPoint("TOPRIGHT", artPanel, "TOP", -10, -160)
-artPanel.count = CreateFrame("EditBox", nil, artPanel, "InputBoxTemplate")
+artPanel.label = artBox:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+artPanel.label:SetPoint("TOPRIGHT", artBox, "TOP", 40, -106)
+artPanel.count = CreateFrame("EditBox", nil, artBox, "InputBoxTemplate")
 artPanel.count:SetSize(60, 20)
 artPanel.count:SetPoint("LEFT", artPanel.label, "RIGHT", 14, 0)
 artPanel.count:SetAutoFocus(false)
@@ -675,13 +791,13 @@ artPanel.count:SetNumeric(true)
 artPanel.count:SetMaxLetters(3)
 artPanel.count:SetScript("OnEnterPressed", EditBox_ClearFocus)
 artPanel.count:SetScript("OnEscapePressed", EditBox_ClearFocus)
-artPanel.each = artPanel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-artPanel.each:SetPoint("TOP", 0, -200)
-artPanel.total = artPanel:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
-artPanel.total:SetPoint("TOP", artPanel.each, "BOTTOM", 0, -16)
-artPanel.buy = CreateFrame("Button", nil, artPanel, "UIPanelButtonTemplate")
-artPanel.buy:SetSize(140, 26)
-artPanel.buy:SetPoint("TOP", artPanel.total, "BOTTOM", 0, -24)
+artPanel.each = artBox:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+artPanel.each:SetPoint("TOP", 0, -140)
+artPanel.total = artBox:CreateFontString(nil, "ARTWORK", "GameFontNormalHuge")
+artPanel.total:SetPoint("TOP", artPanel.each, "BOTTOM", 0, -12)
+artPanel.buy = CreateFrame("Button", nil, artBox, "UIPanelButtonTemplate")
+artPanel.buy:SetSize(190, 32)
+artPanel.buy:SetPoint("TOP", artPanel.total, "BOTTOM", 0, -22)
 artPanel.buy:SetText("Buy Now")
 
 -- the number in the field, or nil when it is not 1..max
@@ -695,10 +811,10 @@ end
 local function UpdateArtifact()
     local p = artPanel.product
     if not p then return end
-    local _, name = Describe(p)
-    artPanel.icon:SetTexture(TYPE_ICONS[TYPE_ARTLEVEL])
-    artPanel.name:SetText(name)
-    artPanel.warning:SetShown(HasArtifactEquipped and not HasArtifactEquipped())
+    local _, _, weapon, _, _, level = C_ArtifactUI.GetEquippedArtifactInfo()   -- nothing without an artifact in hand
+    artPanel.name:SetText(weapon or select(2, Describe(p)))
+    artPanel.level:SetText(level and "Artifact level: " .. level or "")
+    artPanel.warning:SetShown(not weapon)
     artPanel.label:SetText(("Levels to buy (1-%d):"):format(p.param1))
     artPanel.each:SetText("Price per level: " .. Price(p.price))
     local count = ArtCount()
@@ -877,31 +993,27 @@ end
 
 -- ---------------------------------------------------------------- the right inset: list, panel or status
 -- how a list is shown: the "Perks" category is the perks editor; artifact levels and bundles get their own panel /
--- banners; titles, mounts, pets, morphs and anything with a 3D display are cards; the rest rows
+-- banners; what can be previewed is cards, the rest rows
 local function ListMode(cat, items)
     if cat and cats[cat] and cats[cat].name:lower() == "perks" then return "perks" end
     if #items == 0 then return "rows" end
-    local art, bundle, card = true, true, true
+    local art, bundle, card, wear = true, true, true, not ilvInfo[cat]
     for _, p in ipairs(items) do
         art = art and p.type == TYPE_ARTLEVEL
         bundle = bundle and p.type == TYPE_BUNDLE
         card = card and (CARD_TYPES[p.type] or p.display > 0)
+        wear = wear and p.link and IsDressableItem(p.link)
     end
-    return art and "artifact" or bundle and "bundles" or card and "cards" or "rows"
+    return art and "artifact" or bundle and "bundles" or (card or wear) and "cards" or "rows"
 end
 
 UpdateRows = function()
     local all = shownCat and lists[shownCat] or {}
     listMode = ListMode(shownCat, all)
-    if listMode ~= "rows" then
-        SetWide(false)
-    elseif #all > 0 then   -- an empty list is still loading: no jumping back and forth
-        local plain = true
-        for _, p in ipairs(all) do
-            plain = plain and p.type ~= TYPE_ITEM and p.display == 0
-        end
-        SetWide(plain)
+    if lists[shownCat] or listMode == "perks" then   -- while a list loads the last layout stays: no jumping back and forth
+        SetPreviewShown(listMode == "cards")
     end
+    preview:SetPoint("TOP", right, "TOP", 0, -math.max(listTop - 6, 4))
     local items, query = all, search:GetText():lower()
     local searchable = listMode == "rows" or listMode == "cards"
     if searchable and query ~= "" then
@@ -920,22 +1032,17 @@ UpdateRows = function()
     if mode then
         local visible = math.floor((LIST_HEIGHT - listTop - 8) / mode.height)
         scroll.lineHeight = mode.height
-        FauxScrollFrame_Update(scroll, math.ceil(#items / mode.perLine), visible, mode.height)
+        FauxScrollFrame_Update(scroll, #items, visible, mode.height)
         local offset = FauxScrollFrame_GetOffset(scroll)
         for line = 1, visible do
-            for col = 1, mode.perLine do
-                local p = items[(offset + line - 1) * mode.perLine + col]
-                if p then
-                    used = used + 1
-                    local w = mode.make(used)
-                    w.product = p
-                    mode.fill(w, p)
-                    if w.LockHighlight then
-                        if previewed and previewed.id == p.id then w:LockHighlight() else w:UnlockHighlight() end
-                    end
-                    w:SetPoint("TOPLEFT", 10 + (col - 1) * mode.width, -listTop - (line - 1) * mode.height)
-                    w:Show()
-                end
+            local p = items[offset + line]
+            if p then
+                used = used + 1
+                local w = mode.make(used)
+                w.product = p
+                mode.fill(w, p)
+                w:SetPoint("TOPLEFT", 10, -listTop - (line - 1) * mode.height)
+                w:Show()
             end
         end
     else
@@ -969,32 +1076,27 @@ UpdateRows = function()
         or #items == 0 and (query == "" and "Nothing to buy here." or "No results.") or "")
 end
 
--- a click on a row or card: equipment with a look on your own character (on top of what you wear), a mount, pet or
--- morph with a display ID as its model, anything else as its icon
--- ponytail: rings, trinkets and necks have no look (IsDressableItem is false), they show the icon
+-- a click on a card: wearable items on your own character (on top of what you wear), a mount, pet or morph with a
+-- display ID as its model. Nothing picked yet in a list of wearable items: your character as it is
 Preview = function(p)
     previewed = p
-    local icon, name, r, g, b = UNKNOWN_ICON, "Click a product to preview it.", HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b
-    if p then
-        icon, name, r, g, b = Describe(p)
-    end
-    preview.name:SetText(name)
-    preview.name:SetTextColor(r, g, b)
-    preview.icon:SetTexture(icon)
-    local dress = p and p.link and IsDressableItem(p.link)
+    UpdateRows()
+    local first = p or shownCat and lists[shownCat] and lists[shownCat][1]
+    local dress = listMode == "cards" and first and first.link and IsDressableItem(first.link)
     local display = p and p.display or 0
     preview.waiting = p and p.link and not GetItemInfo(p.link) and p.param1   -- previewed again when the item arrives
     model:SetShown(dress or display > 0)
-    preview.icon:SetShown(p ~= nil and not model:IsShown())
+    preview.strip:SetShown(dress)
+    preview.none:SetShown(p ~= nil and not model:IsShown())
     if dress then
         model:SetUnit("player")
-        model:TryOn(p.link)
+        if bare then model:Undress() end
+        if p then model:TryOn(p.link) end
         model:SetFacing(0)
     elseif display > 0 then
         model:SetDisplayInfo(display)
         model:SetFacing(p.type == TYPE_MORPH and 0 or -0.6)
     end
-    UpdateRows()
 end
 
 -- Purchase under the preview; an owned morph gets Use / Remove instead (artifact levels are bought in their panel)
@@ -1093,6 +1195,7 @@ local function ShowList(cat)
     if cat ~= shownCat then
         shownCat = cat
         ResetScroll()
+        Preview(nil)   -- a product of the last list is not for sale here
     end
     if cat and cats[cat] and cats[cat].name:lower() == "perks" then
         lists[cat] = lists[cat] or {}   -- nothing to LIST: the editor asks with PERKS
@@ -1122,27 +1225,27 @@ local function CategoryButton(i)
     local b = catButtons[i]
     if b then return b end
     b = CreateFrame("Button", nil, left)
-    b:SetSize(176, CAT_HEIGHT)
-    b:SetPoint("TOPLEFT", 8, -15 - (i - 1) * CAT_HEIGHT)
+    b:SetSize(220, CAT_HEIGHT)
+    b:SetPoint("TOPLEFT", 9, -10 - (i - 1) * CAT_HEIGHT)
     local art = StoreTexture(b, "BACKGROUND", 0.56542969, 0.73730469, 0.41992188, 0.45703125)   -- store-category
     art:SetPoint("TOPLEFT", 14, 0)
-    art:SetPoint("BOTTOMRIGHT")
+    art:SetPoint("BOTTOMRIGHT", 0, 4)
     b.selected = StoreTexture(b, "ARTWORK", 0.73535156, 0.90332031, 0.46289063, 0.49609375)       -- store-category-selected
     b.hover = StoreTexture(b, "ARTWORK", 0.00097656, 0.16894531, 0.93847656, 0.97167969)          -- store-category-hover
     for _, tex in ipairs({ b.selected, b.hover }) do
-        tex:SetSize(158, 31)
-        tex:SetPoint("CENTER", 7, 2)
+        tex:SetPoint("TOPLEFT", art)
+        tex:SetPoint("BOTTOMRIGHT", art)
         tex:SetBlendMode("ADD")
     end
     b.hover:Hide()
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.icon = RoundIcon(b, 33)
+    b.icon = RoundIcon(b, 40)
     b.icon:SetPoint("LEFT", -2, 2)
     b.new = StoreTexture(b, "OVERLAY", 0.93457031, 0.94433594, 0.27832031, 0.29492188)   -- the blue "!"
     b.new:SetSize(10, 17)
     b.new:SetPoint("RIGHT", -8, 2)
-    b.text:SetPoint("LEFT", 40, 3)
-    b.text:SetSize(120, CAT_HEIGHT)
+    b.text:SetPoint("LEFT", 48, 2)
+    b.text:SetSize(148, CAT_HEIGHT)
     b.text:SetJustifyH("LEFT")
     b:SetScript("OnEnter", function(self) self.hover:Show() end)
     b:SetScript("OnLeave", function(self) self.hover:Hide() end)
@@ -1208,7 +1311,7 @@ local function SlotTab(i)
     local b = slotTabs[i]
     if b then return b end
     b = CreateFrame("Button", nil, right)
-    b:SetSize(38, 38)
+    b:SetSize(40, 40)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b.selected = b:CreateTexture(nil, "OVERLAY")
     b.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
@@ -1234,7 +1337,7 @@ local function LayoutTabs(lines)
         end
         height = 22
         for _, id in ipairs(line[1]) do
-            if TabIcon(cats[id].name) then height = 38 end
+            if TabIcon(cats[id].name) then height = 40 end
         end
         for _, id in ipairs(line[1]) do
             local icon, b = TabIcon(cats[id].name)
@@ -1253,7 +1356,7 @@ local function LayoutTabs(lines)
                 b:SetWidth(b:GetTextWidth() + 24)
             end
             local width = b:GetWidth()
-            if x > 0 and x + width > TABS_WIDTH then
+            if x > 0 and x + width > LIST_WIDTH - 20 then
                 x, y = 0, y + height + 2
             end
             b:SetPoint("TOPLEFT", 12 + x, -10 - y - (height - b:GetHeight()) / 2)
@@ -1450,7 +1553,7 @@ local function OnMessage(msg)
         end
         incoming, incomingIlv = {}, nil
         if cat and cat == shownCat and frame:IsShown() then
-            UpdateRows()
+            Preview(previewed and products[previewed.id])   -- after a purchase its card and buttons change
         end
     elseif command == "PERK" then
         local id, price, has, flags, name = rest:match("^(%d+) (%d+) ([01]) #(%d+) ?(.*)$")
