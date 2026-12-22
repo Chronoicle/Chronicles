@@ -384,7 +384,7 @@ public:
                     case EVENT_TIME_RELEASE:
                         DoCast(me, SPELL_TIME_RELEASE_FILTER, true);
                         timeReleaseCounter++;
-                        if (timerBombCounter == 1)
+                        if (timeReleaseCounter == 1)
                         {
                             if (anomalySpeed == SPELL_SPEED_NORMAL)
                             {
