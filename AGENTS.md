@@ -60,7 +60,7 @@ Task list: issues in Chronoicle/Chronicles and the project board "Chronicles" (h
 
 Issue body for bugs: **Reporter** · **Where** (zone/dungeon, difficulty) · **What happens** · **What should happen** · **Steps** · **IDs** (NPC/spell/quest/item) · **Screenshots/video**.
 
-The Discord bot (`tools/discord/bot.py`, #396) turns new messages in #bug-reports and #suggestions into issues labelled `bug` or `suggestion`, not triaged yet. It runs on the homelab as `chr` in `~/discord-bot` (user service `chronicles-discord`). After a deploy that players notice, write a short changelog for them and post it there with `python3 ~/discord-bot/bot.py changelog -`. The `Live:` comment and `CHANGES.md` stay the record.
+The lead agent files player reports from Discord as issues (owner, 2026-12-22). `ssh` to the homelab as `chr`, then `python3 ~/discord-bot/bot.py new` prints the new messages of #bug-reports and #suggestions; check them for duplicates, file them with a link to the message, then `bot.py seen ID...` with the message IDs. The bot (`tools/discord/bot.py`, #396) also posts changelogs: after a deploy that players notice, write a short text for them and post it with `bot.py changelog -`. The `Live:` comment and `CHANGES.md` stay the record.
 
 ## Server map (since 2026-12-16)
 
