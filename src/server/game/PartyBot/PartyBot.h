@@ -23,7 +23,9 @@ class PartyBotSession : public WorldSession
 public:
     // questMaxLevel > 0: a quest-test bot (QuestBot.cpp): alone, no group, plays quests up to that level
     // dungeonRole (lfg::LfgRoles) > 0: a dungeon-test bot (DungeonRun.cpp); leaderGuid = its run's tank (the tank: itself)
-    PartyBotSession(uint32 accountId, std::string&& accountName, ObjectGuid botGuid, ObjectGuid leaderGuid, uint8 questMaxLevel = 0, uint8 dungeonRole = 0);
+    // artifactSpec > 0 with questMaxLevel: an artifact-questline bot of that spec (ArtifactBot.cpp)
+    PartyBotSession(uint32 accountId, std::string&& accountName, ObjectGuid botGuid, ObjectGuid leaderGuid, uint8 questMaxLevel = 0, uint8 dungeonRole = 0,
+        uint32 artifactSpec = 0);
 
     bool IsBotSession() const override { return true; }
     bool BotCanBeRemoved() const override { return _done; }
@@ -55,6 +57,7 @@ private:
     uint32 _leaderGoneTimer = 0;
     uint32 _groupGoneTimer = 0;         // not in the leader's group (kicked)
     uint8 _questMaxLevel = 0;
+    uint32 _artifactSpec = 0;
     uint32 _deadTimer = 0;              // quest test: dead this long
     uint8 _talentLevel = 0;             // #140 A: the level the bot's talents were learned for (0: not seen yet)
     uint8 _dungeonRole = 0;
@@ -137,7 +140,10 @@ public:
     std::string RemoveBot(Player* leader, std::string const& name);   // empty name = all of the leader's bots
     // .partybot questtest <class> [race] [max level]: a fresh level-1 quest-test bot (QuestBot.cpp), up to 4 at a time (one per race/class)
     std::string StartQuestTest(Player* gm, std::string text);
-    uint32 StopQuestTests();            // .partybot questtest stop: any GM's run
+    uint32 StopQuestTests();            // .partybot questtest stop: any GM's run (artifact tests too)
+    // .partybot artifacttest druid [spec]: fresh level-110 bots that play the class hall intro, the spec's artifact chain and
+    // the quests after it (ArtifactBot.cpp, #430); without a spec one bot per spec. Returns the text for the GM
+    std::string StartArtifactTest(Player* gm, std::string const& text);
 
     // ---- #140 A (PartyBot.cpp): bots at any level
     // a bot character of this spec at this level (10..110, not below the class's starting level) on a free partybot
@@ -165,6 +171,9 @@ private:
     uint32 ReserveBotAccount();         // FreeBotAccount + mark it used, under _lock (0 = none)
     void ReleaseBotAccount(uint32 accountId);   // undo a reservation whose character was not created
     uint32 QuestTestCount();            // _lock held
+    // a fresh Qt... character (level 0: the class's starting level) on a partybot account and its quest-test session.
+    // Returns an error text, empty on success
+    std::string StartQuestTestBot(Player* gm, uint8 race, uint8 cls, uint8 level, uint8 maxLevel, uint32 artifactSpec);
     // ---- C (DungeonRun.cpp): a bot for a dungeon role (lfg::LfgRoles) at a level: an idle partybot character of that
     // level and faction whose spec is not in usedSpecs, else a new one (CreateLevelBot); and its session (dungeon mode).
     // Phase 3 (bots fill a queued player's missing roles) can reuse both
@@ -182,6 +191,10 @@ private:
 
 // QuestBot.cpp: the AI of a quest-test bot
 PlayerAI* NewQuestBotAI(Player* bot, ObjectGuid gmGuid, uint8 maxLevel);
+
+// ArtifactBot.cpp (#430): the AI of an artifact-questline bot, and whether the spec has a route
+PlayerAI* NewArtifactBotAI(Player* bot, ObjectGuid gmGuid, uint32 specId);
+bool HasArtifactRoute(uint32 specId);
 
 // ---- B (DungeonBotAI.cpp, #140): the tank's AI in a dungeon run. The four others keep PartyBotAI with the tank as leader.
 PlayerAI* NewDungeonLeaderAI(Player* tank, uint32 runId);

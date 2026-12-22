@@ -35,10 +35,11 @@
 
 // ---------------------------------------------------------------- session
 
-PartyBotSession::PartyBotSession(uint32 accountId, std::string&& accountName, ObjectGuid botGuid, ObjectGuid leaderGuid, uint8 questMaxLevel, uint8 dungeonRole) :
+PartyBotSession::PartyBotSession(uint32 accountId, std::string&& accountName, ObjectGuid botGuid, ObjectGuid leaderGuid, uint8 questMaxLevel, uint8 dungeonRole,
+    uint32 artifactSpec) :
     WorldSession(accountId, std::move(accountName), nullptr, SEC_PLAYER, CURRENT_EXPANSION, 0, "Win", LOCALE_enUS, 0, false,
         AT_AUTH_FLAG_NONE, std::unordered_map<uint8, int64>()),
-    _botGuid(botGuid), _leaderGuid(leaderGuid), _questMaxLevel(questMaxLevel), _dungeonRole(dungeonRole)
+    _botGuid(botGuid), _leaderGuid(leaderGuid), _questMaxLevel(questMaxLevel), _artifactSpec(artifactSpec), _dungeonRole(dungeonRole)
 {
 }
 
@@ -397,7 +398,9 @@ void PartyBotSession::Setup(Player* bot)
 
     if (IsQuestTest())                  // a fresh level-1 character: no party bot setup, no group
     {
-        bot->SetAI(NewQuestBotAI(bot, _leaderGuid, _questMaxLevel));
+        if (_artifactSpec)              // level 110: its spec, talents and heirlooms first (no artifact: the quests give it)
+            FirstLoginSetup(bot, _artifactSpec, true);
+        bot->SetAI(_artifactSpec ? NewArtifactBotAI(bot, _leaderGuid, _artifactSpec) : NewQuestBotAI(bot, _leaderGuid, _questMaxLevel));
         bot->IsAIEnabled = true;
         return;
     }
@@ -1424,8 +1427,9 @@ uint32 PartyBotMgr::StopQuestTests()
 // MaxQuestTests runs at a time, several of one race/class allowed (owner 2026-10-01: .partybot questtest random). Each run starts from level 1: the new
 // character is made first, then an idle previous quest-test character of that race and class is deleted. Only a character named Qt... (case-sensitive) on
 // a partybot account (partybotN@bot exactly) that is no party bot (no partybot_characters row) is ever deleted.
-std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
+std::string PartyBotMgr::StartQuestTestBot(Player* gm, uint8 race, uint8 cls, uint8 level, uint8 maxLevel, uint32 artifactSpec)
 {
+    ChrClassesEntry const* classEntry = sChrClassesStore.AssertEntry(cls);
     // an account one of our bot sessions uses: sWorld->FindSession misses a session added this tick (AddSession queues
     // it), e.g. the runs .partybot questtest random starts in one go
     auto accountBusy = [this](uint32 account)
@@ -1444,41 +1448,6 @@ std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
             return "Already " + std::to_string(MaxQuestTests) + " quest tests running (.partybot questtest stop ends them).";
     }
 
-    uint8 maxLevel = 5;
-    size_t space = text.find_last_of(' ');
-    if (space != std::string::npos && isdigit(uint8(text[space + 1])))
-    {
-        maxLevel = uint8(std::min(atoi(text.c_str() + space + 1), int(MAX_LEVEL)));
-        text.resize(space);
-    }
-
-    // the class name starts the text (death knight, demon hunter have a space), the race is the rest
-    ChrClassesEntry const* classEntry = nullptr;
-    for (uint32 cls = 1; cls < MAX_CLASSES && !classEntry; ++cls)
-        if (ChrClassesEntry const* entry = sChrClassesStore.LookupEntry(cls))
-        {
-            std::string className = entry->Name->Str[DEFAULT_LOCALE];
-            if (boost::istarts_with(text, className) && (text.size() == className.size() || text[className.size()] == ' '))
-            {
-                classEntry = entry;
-                text = text.size() > className.size() ? text.substr(className.size() + 1) : "";
-            }
-        }
-    if (!classEntry || !maxLevel)
-        return "Usage: .partybot questtest <class> [race] [max level, default 5]   e.g. .partybot questtest warrior human\n"
-            "       .partybot questtest random [race] [count] [max level]   e.g. .partybot questtest random human 50";
-
-    uint8 cls = classEntry->ID;
-    uint8 race = BotRace(cls, gm->GetTeam() == ALLIANCE);
-    if (!text.empty())
-    {
-        race = 0;
-        for (ChrRacesEntry const* entry : sChrRacesStore)
-            if (boost::iequals(std::string(entry->Name->Str[DEFAULT_LOCALE]), text))
-                race = entry->ID;
-        if (!race)
-            return "Unknown race '" + text + "'.";
-    }
     std::string raceName = sChrRacesStore.AssertEntry(race)->Name->Str[DEFAULT_LOCALE];
 
     // an idle previous quest-test character of this race and class (a player's Qt... character, a running one is skipped)
@@ -1531,7 +1500,7 @@ std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
     }
 
     // the new character first; the old one goes only once the new one exists
-    ObjectGuid guid = NewCharacter(accountId, race, cls, name);
+    ObjectGuid guid = NewCharacter(accountId, race, cls, name, level);
     if (guid.IsEmpty())
     {
         if (reserved)
@@ -1552,7 +1521,7 @@ std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
 
     std::string accountName;
     AccountMgr::GetName(accountId, accountName);
-    std::shared_ptr<PartyBotSession> session = std::make_shared<PartyBotSession>(accountId, std::move(accountName), guid, gm->GetGUID(), maxLevel);
+    std::shared_ptr<PartyBotSession> session = std::make_shared<PartyBotSession>(accountId, std::move(accountName), guid, gm->GetGUID(), maxLevel, uint8(0), artifactSpec);
     {
         std::lock_guard<std::mutex> guard(_lock);
         if (QuestTestCount() >= MaxQuestTests)  // other GMs started some meanwhile; the new character is replaced at the next run
@@ -1562,6 +1531,82 @@ std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
     sWorld->AddSession(session);
     TC_LOG_INFO("server.questbot", "QUESTBOT event=create bot=%s race=%u class=%u maxlevel=%u account=%u by=%s", name.c_str(), race, cls, maxLevel, accountId, gm->GetName());
     return "";
+}
+
+std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
+{
+    uint8 maxLevel = 5;
+    size_t space = text.find_last_of(' ');
+    if (space != std::string::npos && isdigit(uint8(text[space + 1])))
+    {
+        maxLevel = uint8(std::min(atoi(text.c_str() + space + 1), int(MAX_LEVEL)));
+        text.resize(space);
+    }
+
+    // the class name starts the text (death knight, demon hunter have a space), the race is the rest
+    ChrClassesEntry const* classEntry = nullptr;
+    for (uint32 cls = 1; cls < MAX_CLASSES && !classEntry; ++cls)
+        if (ChrClassesEntry const* entry = sChrClassesStore.LookupEntry(cls))
+        {
+            std::string className = entry->Name->Str[DEFAULT_LOCALE];
+            if (boost::istarts_with(text, className) && (text.size() == className.size() || text[className.size()] == ' '))
+            {
+                classEntry = entry;
+                text = text.size() > className.size() ? text.substr(className.size() + 1) : "";
+            }
+        }
+    if (!classEntry || !maxLevel)
+        return "Usage: .partybot questtest <class> [race] [max level, default 5]   e.g. .partybot questtest warrior human\n"
+            "       .partybot questtest random [race] [count] [max level]   e.g. .partybot questtest random human 50";
+
+    uint8 cls = classEntry->ID;
+    uint8 race = BotRace(cls, gm->GetTeam() == ALLIANCE);
+    if (!text.empty())
+    {
+        race = 0;
+        for (ChrRacesEntry const* entry : sChrRacesStore)
+            if (boost::iequals(std::string(entry->Name->Str[DEFAULT_LOCALE]), text))
+                race = entry->ID;
+        if (!race)
+            return "Unknown race '" + text + "'.";
+    }
+
+    return StartQuestTestBot(gm, race, cls, 0, maxLevel, 0);
+}
+
+std::string PartyBotMgr::StartArtifactTest(Player* gm, std::string const& text)
+{
+    std::string const usage = "Usage: .partybot artifacttest druid [balance | feral | guardian | restoration]   without a spec: all four";
+    std::string className = sChrClassesStore.AssertEntry(CLASS_DRUID)->Name->Str[DEFAULT_LOCALE];   // the only class with routes
+    if (!boost::istarts_with(text, className) || (text.size() > className.size() && text[className.size()] != ' '))
+        return usage;
+
+    std::vector<uint32> specs;
+    if (text.size() > className.size() + 1)
+    {
+        ChrSpecializationEntry const* spec = FindSpec(className, text.substr(className.size() + 1));
+        if (!spec || !HasArtifactRoute(spec->ID))
+            return usage;
+        specs.push_back(spec->ID);
+    }
+    else
+        for (uint32 i = 0; i < MAX_SPECIALIZATIONS; ++i)
+            if (ChrSpecializationEntry const* spec = sDB2Manager.GetChrSpecializationByIndex(CLASS_DRUID, i))
+                if (HasArtifactRoute(spec->ID))
+                    specs.push_back(spec->ID);
+
+    uint8 const level = 110;
+    uint32 started = 0;
+    std::string error;
+    for (uint32 spec : specs)
+    {
+        error = StartQuestTestBot(gm, BotRace(CLASS_DRUID, gm->GetTeam() == ALLIANCE), CLASS_DRUID, level, level, spec);
+        if (!error.empty())
+            break;
+        ++started;
+    }
+    return "Started " + std::to_string(started) + " of " + std::to_string(specs.size()) + " artifact bots. Results: QUESTBOT lines in Server.log; "
+        ".partybot artifacttest stop ends them." + (error.empty() ? "" : " Stopped: " + error);
 }
 
 std::string PartyBotMgr::AddBotByRole(Player* leader, std::string const& what)
