@@ -589,6 +589,7 @@ public:
 //                     | PERKDEL <bag> <slot> <perkId> <reqId> <itemEntry> (free)
 //   server -> client: CLOSED | BAL <tokens> | CAT <id> <parentId> <order> #<flags> <name> ... CEND
 //                     | ITEM <productId> <type> <param1> <price> <ilvl> <bonuses> #<flags> <display> <name>
+//                       [OLD <productId> <normalPrice> after a product on sale: donate_products.old_token] ...
 //                       [BPART <productId> <text> ... after a type 11 starter pack: its contents] ...
 //                       [ILV <categoryId> <current> <ilvl>,<ilvl>,...] LEND <categoryId> <count>
 //                     | PERK <perkId> <price> <has> #<flags> <name> ... PEND <bag> <slot> <itemEntry>
@@ -1240,7 +1241,7 @@ private:
         }
         std::map<uint32, uint32> percents = ShopItemLevelPrices();
         uint32 current = 0;     // the item level the products sold by item level are listed at
-        if (QueryResult result = LoginDatabase.PQuery("SELECT `id`, `type`, `param1`, `token`, `bonus`, `name`, %s FROM `donate_products` WHERE `category` = %u AND `enable` = 1 AND `faction` IN (0, %u) ORDER BY `sort`, `id`",
+        if (QueryResult result = LoginDatabase.PQuery("SELECT `id`, `type`, `param1`, `token`, `bonus`, `name`, %s, `old_token` FROM `donate_products` WHERE `category` = %u AND `enable` = 1 AND `faction` IN (0, %u) ORDER BY `sort`, `id`",
             SHOP_IS_NEW, category, FactionFilter(player)))
         {
             do
@@ -1253,12 +1254,14 @@ private:
 
                 std::string name = f[5].GetString();
                 uint32 price = f[3].GetUInt32();
+                uint32 oldPrice = f[7].GetUInt32();     // the normal price of a product on sale (only shown, never charged)
                 int32 itemLevel = 0;
                 std::string bonuses;
                 if (type == PRODUCT_ITEM)
                 {
                     ItemTemplate const* proto = sObjectMgr->GetItemTemplate(param1);   // ShopVisible checked it
-                    std::string bonus = f[4].GetString();
+                    std::string bonus = f[4].GetString(), oldBonus = bonus;
+                    ShopAtItemLevel(percents, ilvl, oldBonus, oldPrice);
                     current = std::max(current, ShopAtItemLevel(percents, ilvl, bonus, price));
                     itemLevel = int32(proto->GetBaseItemLevel());
                     for (uint32 bonusListId : ParseBonuses(bonus, param1))
@@ -1287,6 +1290,8 @@ private:
                 SendShop(player, "ITEM " + std::to_string(f[0].GetUInt32()) + " " + std::to_string(type) + " " + std::to_string(param1) + " " + std::to_string(price)
                     + " " + std::to_string(itemLevel) + " " + (bonuses.empty() ? "-" : bonuses) + " #" + std::to_string(flags)
                     + " " + std::to_string(ShopDisplay(type, param1)) + " " + ShopName(name));
+                if (oldPrice > price)
+                    SendShop(player, "OLD " + std::to_string(f[0].GetUInt32()) + " " + std::to_string(oldPrice));
                 if (type == PRODUCT_BUNDLE)
                     SendBundleParts(player, f[0].GetUInt32(), param1);
                 ++count;

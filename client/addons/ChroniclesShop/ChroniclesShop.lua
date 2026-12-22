@@ -11,6 +11,7 @@
 --                     | PERKDEL <bag> <slot> <perkId> <reqId> <itemEntry> (itemEntry = the one PEND sent)
 --   server -> client: CLOSED | BAL <tokens> | CAT <id> <parentId> <order> #<flags> <name> ... CEND
 --                     | ITEM <productId> <type> <param1> <price> <ilvl> <bonuses> #<flags> <display> <name> ...
+--                       [OLD <productId> <normalPrice>] (on sale: the normal price, struck through)
 --                       [ILV <categoryId> <current> <ilvl>,<ilvl>,...] LEND <categoryId> <count>
 --                     | PERK <perkId> <price> <has 1|0> #<flags> <name> ... PEND <bag> <slot> <itemEntry>
 --                     | OK <reqId> <productId|perkId> <tokens> [MAIL] | FAIL <reqId> <code> <tokens> | ERR <text>
@@ -22,16 +23,18 @@
 --   FAIL codes: NOFUNDS GONE PRICE BAGS OWNED BUSY CLOSED FAILED NOART NOITEM LIMIT
 local PREFIX = "SHOP"
 local ICON = "Interface\\Icons\\"
-local COIN = "|T" .. ICON .. "WoW_Token01:16:16:0:0:64:64:5:59:5:59|t"   -- after every price
+local COIN_ICON = ICON .. "INV_Enchant_EssenceEternalLarge"
+local COIN = "|T" .. COIN_ICON .. ":16:16:0:0:64:64:5:59:5:59|t"   -- after every price
 local STORE_ART = "Interface\\Store\\Store-Main"   -- Blizzard's store art, texcoords from Blizzard_StoreUIPatchwerk.xml
-local ROW_HEIGHT = 40
+local ROW_HEIGHT = 50
 local ROW_WIDTH = 516
+local ROW_WIDTH_WIDE = 750   -- lists without anything to preview hide the preview panel
 local CARD_WIDTH, CARD_HEIGHT = 254, 64   -- two cards per line
 local BANNER_HEIGHT = 176   -- room for a "You will receive" list of 5-6 lines
 local LIST_HEIGHT = 496     -- height of the insets
 local PREVIEW_WIDTH = 230   -- the 3D preview on the right; the window stays within 1024 wide at UI scale 1
 local TABS_WIDTH = 540
-local CAT_HEIGHT = 38
+local CAT_HEIGHT = 34
 local PERKS_CAT = -1        -- the perks editor's own category (the server lists no perks, they come through PERKS)
 local VISIBLE_CATS = math.floor((LIST_HEIGHT - 20) / CAT_HEIGHT)
 local FLAG_KNOWN, FLAG_NEW = 1, 2
@@ -47,6 +50,29 @@ local SLOT_ICONS = {
     chest = "Chest", shirt = "Shirt", tabard = "Tabard", wrist = "Wrists", wrists = "Wrists", hands = "Hands",
     waist = "Waist", legs = "Legs", feet = "Feet", finger = "Finger", rings = "Finger", trinket = "Trinket",
     trinkets = "Trinket", ["main hand"] = "MainHand", ["off hand"] = "SecondaryHand", relic = "Relic", relics = "Relic",
+}
+
+-- tabs with these names are icons too
+local TAB_ICONS = {
+    ground = "Ability_Mount_RidingHorse", flying = "Ability_Mount_Drake_Blue", aquatic = "Ability_Mount_SeaHorse",
+    pets = "INV_Box_PetCarrier_01", legendaries = "INV_Jewelry_Ring_80", ["tier set"] = "INV_Helmet_03",
+    character = "VAS_NameChange", titles = "INV_Scroll_11", achievements = "Achievement_General",
+}
+
+-- the round icon of a top-level category, by its name; any other name gets the shop's own icon
+local CAT_ICONS = {
+    ["equippable items"] = "INV_Chest_Plate16", auras = "Spell_Nature_ResistNature", artifact = "INV_Artifact_XP03",
+    ["mounts and pets"] = "Ability_Mount_RidingHorse", transmogrify = "INV_Enchant_ShardGlimmeringLarge",
+    morphs = "Achievement_Character_Nightelf_Female", currency = "INV_Misc_Coin_02", services = "VAS_NameChange",
+    miscellaneous = "INV_Misc_Celebrationcake_01", premium = "INV_Crown_02", ["voting rewards"] = "INV_Feather_12",
+    ["promo codes"] = "INV_Misc_Gift_01", ["battle royal"] = "Ability_Creature_Cursed_02",
+    ["starter packs"] = "INV_Misc_Bag_10", perks = "Spell_Holy_ChampionsBond", titles = "INV_Scroll_11",
+    achievements = "Achievement_General", consumables = "INV_Misc_Rune_01",
+}
+
+-- character services by AtLoginFlags (param1): rename, appearance, faction, race
+local SERVICE_ICONS = {
+    [1] = "VAS_NameChange", [8] = "VAS_AppearanceChange", [64] = "VAS_FactionChange", [128] = "VAS_RaceChange",
 }
 
 -- DonateProductType in many_in_one_donate.cpp; items get their own icon from the client
@@ -173,11 +199,21 @@ local function Describe(p)
         return select(5, GetItemInfoInstant(p.param1)) or UNKNOWN_ICON, name or p.name, color.r, color.g, color.b
     end
     local name = p.type == TYPE_TITLE and TitleText(p.name) or p.name
-    return TYPE_ICONS[p.type] or UNKNOWN_ICON, name, NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b
+    local service = p.type == TYPE_SERVICE and SERVICE_ICONS[p.param1]
+    return service and ICON .. service or TYPE_ICONS[p.type] or UNKNOWN_ICON, name, NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b
 end
 
 local function Price(tokens)
     return tokens .. " " .. COIN
+end
+
+local function OnSale(p)
+    return p.old ~= nil and p.old > p.price
+end
+
+-- the price of a product; on sale the normal price in grey before it
+local function ProductPrice(p)
+    return OnSale(p) and ("|cff808080%d|r |cff20ff20%d|r %s"):format(p.old, p.price, COIN) or Price(p.price)
 end
 
 -- "Already Known", or "Owned" for a morph (the account has it: use it from the preview)
@@ -194,6 +230,18 @@ local function StoreTexture(parent, layer, left, right, top, bottom)
     tex:SetTexture(STORE_ART)
     tex:SetTexCoord(left, right, top, bottom)
     return tex
+end
+
+-- a round icon in Blizzard's gold store ring; SetIcon changes the picture
+local function RoundIcon(parent, size)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(size, size)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetPoint("CENTER")
+    f.icon:SetSize(size * 0.8, size * 0.8)
+    StoreTexture(f, "OVERLAY", 0.84765625, 0.91894531, 0.37304688, 0.44335938):SetAllPoints()
+    f.SetIcon = function(self, path) SetPortraitToTexture(self.icon, path) end
+    return f
 end
 
 local function Background(frame, alpha)
@@ -245,7 +293,10 @@ SetPortraitToTexture(frame.portrait, ICON .. "WoW_Store")
 frame.TitleText:SetText("Shop")
 
 local balanceText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-balanceText:SetPoint("TOPRIGHT", -16, -27)
+balanceText:SetPoint("TOPRIGHT", -38, -27)
+local balanceCoin = RoundIcon(frame, 22)
+balanceCoin:SetPoint("LEFT", balanceText, "RIGHT", 6, 0)
+balanceCoin:SetIcon(COIN_ICON)
 
 local left = CreateFrame("Frame", "$parentLeftInset", frame, "InsetFrameTemplate")
 left:SetPoint("TOPLEFT", 4, -44)
@@ -308,7 +359,20 @@ end)
 
 local right = CreateFrame("Frame", "$parentRightInset", frame, "InsetFrameTemplate")
 right:SetPoint("TOPLEFT", 198, -44)
-right:SetPoint("BOTTOMRIGHT", preview, "BOTTOMLEFT", -2, 0)
+
+-- wide = the list takes the preview's place, for lists with nothing to preview (services, currency, premium)
+local wide
+local function SetWide(on)
+    if wide == on then return end
+    wide = on
+    preview:SetShown(not on)
+    if on then
+        right:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT")
+    else
+        right:SetPoint("BOTTOMRIGHT", preview, "BOTTOMLEFT", -2, 0)
+    end
+end
+SetWide(false)
 
 local status = right:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 status:SetPoint("CENTER")
@@ -330,7 +394,7 @@ end
 -- ponytail: only the shown category's list, a shop-wide search needs a SEARCH command on the server
 local search = CreateFrame("EditBox", "$parentSearch", frame, "SearchBoxTemplate")
 search:SetSize(180, 20)
-search:SetPoint("BOTTOMRIGHT", right, "TOPRIGHT", -4, 1)
+search:SetPoint("BOTTOMRIGHT", preview, "TOPLEFT", -6, 1)   -- not on the wide list's corner: the balance is there
 search:SetAutoFocus(false)
 search:SetScript("OnEscapePressed", function(self)
     self:SetText("")
@@ -412,35 +476,63 @@ local function RowOnEnter(self)
     end
 end
 
+-- with the preview panel a click previews (Purchase is below the preview), in a wide list it buys
 local function RowOnClick(self)
-    Preview(self.product)
+    if not wide then
+        Preview(self.product)
+    elseif not self.product.known and not pending then
+        ShowConfirm(self.product)
+    end
 end
 
 local function Row(i)
     local row = rows[i]
     if row then return row end
     row = CreateFrame("Button", nil, right)   -- not in the scroll frame: FauxScrollFrame_Update hides it for short lists
-    row:SetSize(ROW_WIDTH, ROW_HEIGHT - 4)
+    row:SetHeight(ROW_HEIGHT - 6)
     Background(row, 0.5)
+    for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+        local line = row:CreateTexture(nil, "BORDER")
+        line:SetColorTexture(0.35, 0.33, 0.3, 0.7)
+        line:SetHeight(1)
+        line:SetPoint(edge .. "LEFT")
+        line:SetPoint(edge .. "RIGHT")
+    end
     row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(32, 32)
-    row.icon:SetPoint("LEFT", 2, 0)
+    row.icon:SetSize(38, 38)
+    row.icon:SetPoint("LEFT", 4, 0)
+    local iconFrame = row:CreateTexture(nil, "OVERLAY")
+    iconFrame:SetTexture("Interface\\Common\\WhiteIconFrame")
+    iconFrame:SetVertexColor(0.6, 0.55, 0.5)
+    iconFrame:SetAllPoints(row.icon)
     row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    row.name:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-    row.name:SetWidth(220)
     row.name:SetJustifyH("LEFT")
     row.ilvl = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    row.ilvl:SetPoint("LEFT", 270, 0)
-    row.buy = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-    row.buy:SetSize(80, 22)
-    row.buy:SetPoint("RIGHT", -6, 0)
-    row.buy:SetText("Buy")
-    row.buy:SetScript("OnClick", function(self) ShowConfirm(self:GetParent().product) end)
-    row.known = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")   -- instead of Buy: nothing to buy
-    row.known:SetPoint("CENTER", row.buy)
-    row.price = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    row.price:SetPoint("RIGHT", row.buy, "LEFT", -12, 0)
+    row.ilvl:SetPoint("TOPLEFT", row.icon, "RIGHT", 10, -3)
+    row.known = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")   -- instead of the price: nothing to buy
+    row.known:SetPoint("RIGHT", -14, 0)
+    -- from the right: coin, price, and on sale the normal price struck through and the green discount
+    row.sell = CreateFrame("Frame", nil, row)
+    row.sell:SetAllPoints()
+    row.sell.coin = RoundIcon(row.sell, 26)
+    row.sell.coin:SetPoint("RIGHT", -10, 0)
+    row.sell.coin:SetIcon(COIN_ICON)
+    row.sell.price = row.sell:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    row.sell.price:SetPoint("RIGHT", row.sell.coin, "LEFT", -5, 0)
+    row.sale = CreateFrame("Frame", nil, row.sell)
+    row.sale:SetAllPoints()
+    row.sale.old = row.sale:CreateFontString(nil, "ARTWORK", "GameFontDisable")
+    row.sale.old:SetPoint("RIGHT", row.sell.price, "LEFT", -6, 0)
+    local strike = StoreTexture(row.sale, "OVERLAY", 0.93457031, 0.96484375, 0.14257813, 0.15136719)
+    strike:SetPoint("LEFT", row.sale.old, -2, 0)
+    strike:SetPoint("RIGHT", row.sale.old, 2, 0)
+    strike:SetHeight(9)
+    local badge = StoreTexture(row.sale, "BORDER", 0.32910156, 0.36230469, 0.69238281, 0.71386719)
+    badge:SetSize(58, 22)
+    badge:SetPoint("RIGHT", -142, 0)
+    row.sale.percent = row.sale:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    row.sale.percent:SetPoint("CENTER", badge)
     row:SetScript("OnClick", RowOnClick)
     row:SetScript("OnEnter", RowOnEnter)
     row:SetScript("OnLeave", GameTooltip_Hide)
@@ -453,11 +545,22 @@ local function FillRow(row, p)
     row.icon:SetTexture(icon)
     row.name:SetText(p.new and name .. " " .. NEW_TAG or name)
     row.name:SetTextColor(r, g, b)
+    row:SetWidth(wide and ROW_WIDTH_WIDE or ROW_WIDTH)
+    row.name:SetPoint("LEFT", row.icon, "RIGHT", 10, p.ilvl > 0 and 8 or 0)
+    row.name:SetSize(wide and 440 or 240, p.ilvl > 0 and 14 or 28)
     row.ilvl:SetText(p.ilvl > 0 and "Item level " .. p.ilvl or "")
-    row.price:SetText(Price(p.price))
     row.known:SetText(KnownText(p))
-    row.buy:SetShown(not p.known)
     row.known:SetShown(p.known)
+    row.sell:SetShown(not p.known)
+    row.sell.price:SetText(p.price)
+    row.sale:SetShown(OnSale(p))
+    if OnSale(p) then
+        row.sell.price:SetTextColor(0.13, 1, 0.13)
+        row.sale.old:SetText(p.old)
+        row.sale.percent:SetText(("-%d%%"):format(100 - p.price / p.old * 100 + 0.5))
+    else
+        row.sell.price:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
+    end
 end
 
 -- a card: icon, name (two lines), price or Already Known / Owned; a click previews it, Purchase is under the preview
@@ -490,7 +593,7 @@ local function FillCard(card, p)
     card.icon:SetTexture(icon)
     card.name:SetText(p.new and name .. " " .. NEW_TAG or name)
     card.name:SetTextColor(r, g, b)
-    card.price:SetText(p.known and KnownText(p) or Price(p.price))
+    card.price:SetText(p.known and KnownText(p) or ProductPrice(p))
 end
 
 -- a starter pack: name, "You will receive:" and its parts, price, Buy Now.
@@ -537,7 +640,7 @@ local function FillBanner(banner, p)
     banner.name:SetText(p.new and name .. " " .. NEW_TAG or name)
     local parts = bundleParts[p.id]
     banner.parts:SetText(parts and "- " .. table.concat(parts, "\n- ") or "Everything in the pack, delivered at once.")
-    banner.price:SetText(Price(p.price))
+    banner.price:SetText(ProductPrice(p))
     banner.buy:SetEnabled(not pending)
 end
 
@@ -790,6 +893,15 @@ end
 UpdateRows = function()
     local all = shownCat and lists[shownCat] or {}
     listMode = ListMode(shownCat, all)
+    if listMode ~= "rows" then
+        SetWide(false)
+    elseif #all > 0 then   -- an empty list is still loading: no jumping back and forth
+        local plain = true
+        for _, p in ipairs(all) do
+            plain = plain and p.type ~= TYPE_ITEM and p.display == 0
+        end
+        SetWide(plain)
+    end
     local items, query = all, search:GetText():lower()
     local searchable = listMode == "rows" or listMode == "cards"
     if searchable and query ~= "" then
@@ -944,7 +1056,7 @@ local function FillPopup()
     popup.name:SetText(o.name or name)
     popup.name:SetTextColor(r, g, b)
     popup.question:SetText(o.question or "Are you sure you want to buy this?")
-    popup.price:SetText(o.price or Price(p.price))
+    popup.price:SetText(o.price or ProductPrice(p))
     popup.note:SetText(o.note or p and p.type == TYPE_SERVICE and LOGOUT_TEXT or "")
     popup.buy:SetText(o.button or "Buy Now")
 end
@@ -1012,18 +1124,25 @@ local function CategoryButton(i)
     b = CreateFrame("Button", nil, left)
     b:SetSize(176, CAT_HEIGHT)
     b:SetPoint("TOPLEFT", 8, -15 - (i - 1) * CAT_HEIGHT)
-    StoreTexture(b, "BACKGROUND", 0.56542969, 0.73730469, 0.41992188, 0.45703125):SetAllPoints()   -- store-category
+    local art = StoreTexture(b, "BACKGROUND", 0.56542969, 0.73730469, 0.41992188, 0.45703125)   -- store-category
+    art:SetPoint("TOPLEFT", 14, 0)
+    art:SetPoint("BOTTOMRIGHT")
     b.selected = StoreTexture(b, "ARTWORK", 0.73535156, 0.90332031, 0.46289063, 0.49609375)       -- store-category-selected
     b.hover = StoreTexture(b, "ARTWORK", 0.00097656, 0.16894531, 0.93847656, 0.97167969)          -- store-category-hover
     for _, tex in ipairs({ b.selected, b.hover }) do
-        tex:SetSize(172, 34)
-        tex:SetPoint("CENTER", 0, 2)
+        tex:SetSize(158, 31)
+        tex:SetPoint("CENTER", 7, 2)
         tex:SetBlendMode("ADD")
     end
     b.hover:Hide()
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    b.text:SetPoint("LEFT", 16, 4)
-    b.text:SetSize(150, CAT_HEIGHT)
+    b.icon = RoundIcon(b, 33)
+    b.icon:SetPoint("LEFT", -2, 2)
+    b.new = StoreTexture(b, "OVERLAY", 0.93457031, 0.94433594, 0.27832031, 0.29492188)   -- the blue "!"
+    b.new:SetSize(10, 17)
+    b.new:SetPoint("RIGHT", -8, 2)
+    b.text:SetPoint("LEFT", 40, 3)
+    b.text:SetSize(120, CAT_HEIGHT)
     b.text:SetJustifyH("LEFT")
     b:SetScript("OnEnter", function(self) self.hover:Show() end)
     b:SetScript("OnLeave", function(self) self.hover:Hide() end)
@@ -1052,7 +1171,13 @@ catDown:SetPoint("BOTTOMRIGHT", -4, 4)
 catDown:SetFrameLevel(left:GetFrameLevel() + 5)
 catDown:SetScript("OnClick", function() ScrollCategories(-1) end)
 
-local tabs, slotTabs = {}, {}   -- text tabs, paper doll slot icon tabs
+local tabs, slotTabs = {}, {}   -- text tabs, icon tabs
+
+-- the icon of a tab, nil for a text tab
+local function TabIcon(name)
+    name = name:lower()
+    return SLOT_ICONS[name] and SLOT_ART .. SLOT_ICONS[name] or TAB_ICONS[name] and ICON .. TAB_ICONS[name]
+end
 
 local function TabOnClick(self)
     if self.level == 1 then
@@ -1083,8 +1208,12 @@ local function SlotTab(i)
     local b = slotTabs[i]
     if b then return b end
     b = CreateFrame("Button", nil, right)
-    b:SetSize(32, 32)
+    b:SetSize(38, 38)
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    b.selected = b:CreateTexture(nil, "OVERLAY")
+    b.selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+    b.selected:SetBlendMode("ADD")
+    b.selected:SetAllPoints()
     b.new = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     b.new:SetPoint("TOPRIGHT", 2, 2)
     b.new:SetText(NEW_MARK)
@@ -1105,14 +1234,16 @@ local function LayoutTabs(lines)
         end
         height = 22
         for _, id in ipairs(line[1]) do
-            if SLOT_ICONS[cats[id].name:lower()] then height = 32 end
+            if TabIcon(cats[id].name) then height = 38 end
         end
         for _, id in ipairs(line[1]) do
-            local slot, b = SLOT_ICONS[cats[id].name:lower()]
-            if slot then
+            local icon, b = TabIcon(cats[id].name)
+            if icon then
                 nSlot = nSlot + 1
                 b = SlotTab(nSlot)
-                b:SetNormalTexture(SLOT_ART .. slot)
+                b:SetNormalTexture(icon)
+                b:GetNormalTexture():SetDesaturated(id ~= line[2])   -- only the selected tab is in colour
+                b.selected:SetShown(id == line[2])
                 b.name = cats[id].name
                 b.new:SetShown(cats[id].new)
             else
@@ -1165,7 +1296,9 @@ Refresh = function()
         shown = shown + 1
         local b = CategoryButton(shown)
         b.id = id
-        b.text:SetText(CatName(id))
+        b.text:SetText(cats[id].name)
+        b.new:SetShown(cats[id].new)
+        b.icon:SetIcon(ICON .. (CAT_ICONS[cats[id].name:lower()] or "WoW_Store"))
         b.selected:SetShown(id == selTop)
         b:Show()
     end
@@ -1226,7 +1359,7 @@ end)
 -- ---------------------------------------------------------------- server messages
 local function SetBalance(tokens)
     if tokens then
-        balanceText:SetText("Balance: " .. tokens .. " " .. COIN)
+        balanceText:SetText("Balance: " .. tokens)
     end
 end
 
@@ -1280,6 +1413,12 @@ local function OnMessage(msg)
             products[p.id] = p
             bundleParts[p.id] = nil
             tinsert(incoming, p)
+        end
+    elseif command == "OLD" then   -- optional, after its ITEM: the normal price of a product on sale
+        local id, old = rest:match("^(%d+) (%d+)")
+        local p = products[tonumber(id)]
+        if p then
+            p.old = tonumber(old)
         end
     elseif command == "BPART" then   -- optional: one line of a bundle's "You will receive" list
         local id, text = rest:match("^(%d+) (.+)$")
