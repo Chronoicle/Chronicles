@@ -101,7 +101,7 @@ namespace
             {
                 { 253, { 41541, 41574, 42158, 42185, 41009 } },                         // Beast Mastery: Titanstrike
                 { 254, { 41540, 40392, 40400, 40402, 40403, 40419, 40952 } },           // Marksmanship: Thas'dorah (one of 4040x per race)
-                { 255, { 41542, 40385, 41008 } },                                       // Survival: Talonclaw
+                { 255, { 41542, 40385 } },                                              // Survival: Talonclaw (41008 has no quest giver)
             },
             { 40953, 40954, 40955, 41053, 41047, 40958 } },
         { CLASS_ROGUE, 249516, { 40832, 40839, 40840 },
