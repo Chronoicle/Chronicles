@@ -14753,6 +14753,9 @@ MountCapabilityEntry const* Unit::GetMountCapability(uint32 mountType) const
 
 bool Unit::CanUseFlyingMountHere() const
 {
+    if (!GetCurrentAreaID()) // location not known: never start a flight
+        return false;
+
     MountCapabilityEntry const* capability = GetMountCapability(248);
     return capability && (capability->Flags & MOUNT_CAPABILITY_FLAG_FLYING);
 }
