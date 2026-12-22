@@ -51,6 +51,7 @@ Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), H
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
 | #242 | Companion: read-only creature lookup | Open |
 | #384 | #198: Cathedral bats fly down after Domatrax, so Mephistroth can appear. `fix_198_bats_path.sql`, 4 rows, no build needed | SQL not applied, not tested in game |
+| #388 (draft) | #94: 22 quest objects that open empty get their loot id, 14 quests. `fix_94_quest_objects_loot.sql`, no build needed. The artifact chests 249812, 248834, 251605, 248086 have the same fault and are not in it | SQL not applied, needs review, not tested in game |
 
 Branches without a pull request: `chronoicle/335-tormentorum`, `-335-ashgolm`, `-335-cordana` (Vault of the Wardens, not reviewed; Cordana's code and SQL go together), `chronoicle/334-object-names` (17 of 551 garbled object names), `chronoicle/252-wp6-everbloom-data`, `chronoicle/209-english-quest-texts` (owner: do not apply; #336 keeps the 200 rows).
 
