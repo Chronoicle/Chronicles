@@ -243,10 +243,12 @@ private:
     std::vector<Place> const& Spawns(uint32 map);
     std::vector<Place> PlacesOf(std::set<uint32> const& creatures, std::set<uint32> const& objects, std::set<uint32> const& events = {});
     bool InScenarioMap() const { return me->GetMap()->IsDungeon(); }
-    bool ScenarioRuns() const
+    bool ExploreInstance() const        // else leave it: the open objective is somewhere else
     {
         Scenario* scenario = sScenarioMgr->GetScenario(me->GetInstanceId());
-        return scenario && !scenario->IsCompleted(false);
+        if (scenario && !scenario->IsCompleted(false))
+            return true;
+        return _objectiveMs < (scenario ? 90 * IN_MILLISECONDS : 5 * MINUTE * IN_MILLISECONDS);
     }
     void Wait(uint32 ms) { _waitMs = std::max(_waitMs, ms); }
 
@@ -269,6 +271,8 @@ private:
     std::set<uint32> _creatures, _objects;      // what can give the open objective's credit, or the quest's giver / ender
     std::vector<Place> _places;                 // where that is
     uint32 _placeIndex = 0;
+    int32 _sourcesMap = -1;                     // the map they were looked up on
+    Position _jumpedTo;                         // the last teleport of GoTo, until it arrives somewhere
     std::set<std::pair<ObjectGuid, uint64>> _said;      // gossip options taken and creatures clicked since the last progress
 };
 
@@ -630,6 +634,11 @@ void ArtifactBotAI::WorkQuest()
     {
         _objective = mask;
         _objectiveMs = 0;
+        _sourcesMap = -1;
+    }
+    if (_sourcesMap != int32(_map))     // quest items and map areas are only looked up on the bot's map
+    {
+        _sourcesMap = int32(_map);
         FindSources(open);
     }
 
@@ -640,7 +649,7 @@ void ArtifactBotAI::WorkQuest()
     }
     if (TryNearby())
         return;
-    if (InScenarioMap() && (ScenarioRuns() || _objectiveMs < 90 * IN_MILLISECONDS))
+    if (InScenarioMap() && ExploreInstance())
     {
         VisitNextSpawn();
         return;
@@ -731,6 +740,8 @@ void ArtifactBotAI::QuestDone(char const* result)
     _quest = nullptr;
     _objective = -1;
     _step = Step::Pick;
+    if (me->GetVehicle())               // a ride that never let go would hold up the next quests
+        me->ExitVehicle();
     if (me->getVictim())
         me->AttackStop();
     StandStill();
@@ -765,20 +776,27 @@ void ArtifactBotAI::FindSources(std::vector<QuestObjective const*> const& open)
                 _objects.insert(uint32(objective->ObjectID));
                 break;
             case QUEST_OBJECTIVE_ITEM:      // what drops a quest item for the bot, on this map (its other quests are done)
+            {
+                std::set<std::pair<PlaceKind, uint32>> checked;
                 for (Place const& spawn : Spawns(_map))
+                {
+                    if (!checked.emplace(spawn.Kind, spawn.Entry).second)
+                        continue;
                     if (spawn.Kind == PlaceKind::Creature)
                     {
                         CreatureTemplate const* info = sObjectMgr->GetCreatureTemplate(spawn.Entry);
-                        if (info && info->lootid && !_creatures.count(spawn.Entry) && LootTemplates_Creature.HaveQuestLootForPlayer(info->lootid, me))
+                        if (info && info->lootid && LootTemplates_Creature.HaveQuestLootForPlayer(info->lootid, me))
                             _creatures.insert(spawn.Entry);
                     }
                     else if (spawn.Kind == PlaceKind::Object)
                     {
                         GameObjectTemplate const* info = sObjectMgr->GetGameObjectTemplate(spawn.Entry);
-                        if (info && info->GetLootId() && !_objects.count(spawn.Entry) && LootTemplates_Gameobject.HaveQuestLootForPlayer(info->GetLootId(), me))
+                        if (info && info->GetLootId() && LootTemplates_Gameobject.HaveQuestLootForPlayer(info->GetLootId(), me))
                             _objects.insert(spawn.Entry);
                     }
+                }
                 break;
+            }
             default:
                 break;
         }
@@ -843,8 +861,9 @@ bool ArtifactBotAI::TryNearby()
     });
     if (object && (!creature || me->GetDistance(object) < me->GetDistance(creature)))
     {
+        ObjectGuid guid = object->GetGUID();    // the use can despawn it
         UseObject(object);
-        if (Ignored(object->GetGUID()))     // used, or out of reach
+        if (Ignored(guid))     // used, or out of reach
             Wait(3 * IN_MILLISECONDS);
         return true;
     }
@@ -887,7 +906,8 @@ void ArtifactBotAI::TryCreature(Creature* creature)
         if (UseItem(creature))              // ignores the creature once used
             return;
     }
-    Ignore(creature->GetGUID());
+    // done with it until the next progress or lap over the map: a crowd must not keep the bot from exploring
+    _ignore[creature->GetGUID()] = _runMs + QuestMs;
     Wait(3 * IN_MILLISECONDS);              // near it: scripts that react to a player close by
 }
 
@@ -937,7 +957,7 @@ void ArtifactBotAI::UseForge()
     Item* artifact = nullptr;
     for (uint8 slot = EQUIPMENT_SLOT_START; slot < INVENTORY_SLOT_ITEM_END && !artifact; ++slot)
         if (Item* item = me->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
-            if (item->GetTemplate()->GetArtifactID() && !item->GetArtifactPowers().empty())
+            if (item->GetTemplate()->GetArtifactID() && item->GetArtifactPowers().size())
                 artifact = item;
     if (!artifact)
     {
@@ -1036,8 +1056,15 @@ QuestBotAI::Move ArtifactBotAI::GoTo(Place const& place, float dist)
     if (!jump)
     {
         Move move = MoveTo(place.Pos, dist);
+        if (move == Move::Arrived)
+            _jumpedTo = Position();
         if (move != Move::Failed)
             return move;
+        if (_jumpedTo.GetExactDist(place.Pos) < 1.0f)   // teleported there already and still not at it
+        {
+            _jumpedTo = Position();
+            return Move::Failed;
+        }
         if (InScenarioMap())
         {
             if (_step == Step::Objective && _objectiveMs < JumpMs)
@@ -1049,6 +1076,7 @@ QuestBotAI::Move ArtifactBotAI::GoTo(Place const& place, float dist)
     TC_LOG_INFO("server.questbot", "QUESTBOT event=travel bot=%s quest=%u entry=%u to=%u:%.1f,%.1f,%.1f", _name.c_str(), QuestId(), place.Entry, place.Map,
         place.Pos.GetPositionX(), place.Pos.GetPositionY(), place.Pos.GetPositionZ());
     _moveDest = Position();
+    _jumpedTo = place.Pos;
     StandStill();
     if (!me->TeleportTo(place.Map, place.Pos.GetPositionX(), place.Pos.GetPositionY(), place.Pos.GetPositionZ() + 0.5f, me->GetOrientation()))
         return Move::Failed;

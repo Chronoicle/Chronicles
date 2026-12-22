@@ -52,7 +52,6 @@ namespace
     uint32 const RunTimeoutMs       = 3 * HOUR * IN_MILLISECONDS;
     uint32 const MoveStuckMs        = 15 * IN_MILLISECONDS;             // walking without getting closer
     uint32 const TargetGiveUpMs     = 30 * IN_MILLISECONDS;             // a target taking no damage (evading, out of reach)
-    uint32 const IgnoreMs           = 60 * IN_MILLISECONDS;             // given-up targets, used objects, looted corpses
     float const SpawnRadius         = 1500.0f;                          // spawns indexed around the start (targets, enders)
 
     // #138: below level 10 a character has its class's recommended spec (ChrSpecialization flag 0x40) without having

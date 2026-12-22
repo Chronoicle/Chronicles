@@ -34,6 +34,7 @@ protected:                              // the artifact-questline bot (ArtifactB
 
     static float constexpr SearchRange  = 50.0f;            // live creatures and objects
     static float constexpr InteractDist = 4.0f;             // center distance for quest givers, objects, loot
+    static uint32 constexpr IgnoreMs    = 60 * IN_MILLISECONDS;     // given-up targets, used objects, looted corpses
 
     enum class Step { Start, Pick, Giver, Objective, Ender };
     enum class Move { Arrived, Moving, Failed };
