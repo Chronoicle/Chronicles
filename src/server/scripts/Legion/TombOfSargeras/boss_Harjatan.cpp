@@ -127,7 +127,7 @@ public:
             me->GetAreaTriggersWithEntryInRange(list, 13251, ObjectGuid::Empty, 80.0f);
             for (std::list<AreaTrigger*>::const_iterator itr = list.begin(); itr != list.end(); itr++)
                 (*itr)->RemoveFromWorld();
-            if (IsMythicRaid())
+            if (me->IsAlive() && IsMythicRaid())
             {
                 for (uint8 j = 0; j < 4; ++j)
                 {
