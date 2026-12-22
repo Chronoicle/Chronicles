@@ -3987,7 +3987,8 @@ void SpellMgr::LoadSpellCustomAttr()
         197548, // Strength of Soul
         195403, // Gale Burst
         122470, // Touch of Karma
-        233494  // Contagion: one per warlock, each raises only its own warlock's damage (#277)
+        233494, // Contagion: one per warlock, each raises only its own warlock's damage (#277)
+        243174  // Sacred Dawn: raises only its own paladin's heals, so a second paladin must not overwrite it (#249)
     }, [](SpellInfo* spellInfo)
     {
         spellInfo->GetMisc()->MiscData.Attributes[3] |= SPELL_ATTR3_STACK_FOR_DIFF_CASTERS;
