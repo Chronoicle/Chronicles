@@ -1489,16 +1489,21 @@ class spell_warl_eye_laser : public SpellScriptLoader
                     return SPELL_FAILED_BAD_IMPLICIT_TARGETS;
 
                 ObjectGuid ownerGUID = owner->GetGUID();
+                float maxRange = GetSpellInfo()->GetMaxRange(false, caster);
+                // Same range test as Spell::CheckRange, so an accepted target never fails there
+                auto isValidTarget = [caster, ownerGUID, maxRange](Unit* unit) -> bool
+                {
+                    return unit->IsAlive() && unit->HasAura(603, ownerGUID) && caster->IsWithinCombatRange(unit, maxRange) &&
+                        caster->IsValidAttackTarget(unit) && caster->IsWithinLOSInMap(unit);
+                };
+
                 if (Unit* target = GetExplTargetUnit())
-                    if (target->HasAura(603, ownerGUID) && caster->IsWithinLOSInMap(target))
+                    if (isValidTarget(target))
                         return SPELL_CAST_OK;
 
                 std::list<Unit*> targets;
-                caster->GetAttackableUnitListInRange(targets, 40.0f);
-                targets.remove_if([caster, ownerGUID](Unit* unit)
-                {
-                    return !unit->HasAura(603, ownerGUID) || !caster->IsValidAttackTarget(unit) || !caster->IsWithinLOSInMap(unit);
-                });
+                caster->GetAttackableUnitListInRange(targets, maxRange);
+                targets.remove_if([&isValidTarget](Unit* unit) { return !isValidTarget(unit); });
 
                 if (targets.empty())
                     return SPELL_FAILED_BAD_IMPLICIT_TARGETS;
