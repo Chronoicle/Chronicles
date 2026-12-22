@@ -14751,6 +14751,12 @@ MountCapabilityEntry const* Unit::GetMountCapability(uint32 mountType) const
     return nullptr;
 }
 
+bool Unit::CanUseFlyingMountHere() const
+{
+    MountCapabilityEntry const* capability = GetMountCapability(248);
+    return capability && (capability->Flags & MOUNT_CAPABILITY_FLAG_FLYING);
+}
+
 void Unit::SetInCombatWith(Unit* enemy)
 {
     Unit* eOwner = enemy->GetCharmerOrOwnerOrSelf();

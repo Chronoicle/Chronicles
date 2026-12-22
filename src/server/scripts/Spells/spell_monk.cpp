@@ -411,14 +411,6 @@ class spell_monk_zen_flight_check : public SpellScriptLoader
                     bool canFly = !_player->GetMap()->IsDungeon() && !_player->GetMap()->IsBattlegroundOrArena();
                     switch (_player->GetMapId())
                     {
-                        case 1116:
-                            if (!_player->HasSpell(191645))
-                                canFly = false;
-                            break;
-                        case 1220:
-                            if (!_player->HasSpell(233368))
-                                canFly = false;
-                            break;
                         case 1502:
                         case 1179: // duel zone
                         case 1669: // argus
@@ -428,7 +420,7 @@ class spell_monk_zen_flight_check : public SpellScriptLoader
                             canFly = false;
                             break;
                         default:
-                            if (!_player->HasSpell(90267))
+                            if (!_player->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                 canFly = false;
                             break;
                     }
@@ -928,14 +920,6 @@ class spell_monk_remove_zen_flight : public SpellScriptLoader
 
                         switch (_player->GetMapId())
                         {
-                            case 1116:
-                                if (!_player->HasSpell(191645))
-                                    canFly = false;
-                                break;
-                            case 1220:
-                                if (!_player->HasSpell(233368))
-                                    canFly = false;
-                                break;
                             case 1502:
                             case 1179: // duel zone
                             case 1669: // argus
@@ -944,7 +928,7 @@ class spell_monk_remove_zen_flight : public SpellScriptLoader
                                 canFly = false;
                                 break;
                             default:
-                                if (!_player->HasSpell(90267))
+                                if (!_player->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                     canFly = false;
                                 break;
                         }

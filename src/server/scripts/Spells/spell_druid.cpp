@@ -1030,14 +1030,6 @@ class spell_dru_travel_form : public SpellScriptLoader
                                 canFly = false;
                         switch (caster->GetMapId())
                         {
-                            case 1116:
-                                if (!caster->HasSpell(191645))
-                                    canFly = false;
-                                break;
-                            case 1220:
-                                if (!caster->HasSpell(233368))
-                                    canFly = false;
-                                break;
                             case 1502:
                             case 1179: // duel zone
                             case 1669: // argus
@@ -1047,7 +1039,7 @@ class spell_dru_travel_form : public SpellScriptLoader
                                 canFly = false;
                                 break;
                             default:
-                                if (!caster->HasSpell(90267))
+                                if (!caster->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                     canFly = false;
                                 break;
                         }
@@ -1122,14 +1114,6 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     canFly = false;
                             switch (caster->GetMapId())
                             {
-                                case 1116:
-                                    if (!caster->HasSpell(191645))
-                                        canFly = false;
-                                    break;
-                                case 1220:
-                                    if (!caster->HasSpell(233368))
-                                        canFly = false;
-                                    break;
                                 case 1502:
                                 case 1179: // duel zone
                                 case 1669: // argus
@@ -1138,7 +1122,7 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     canFly = false;
                                     break;
                                 default:
-                                    if (!caster->HasSpell(90267))
+                                    if (!caster->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                         canFly = false;
                                     break;
                             }
