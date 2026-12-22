@@ -305,8 +305,8 @@ MySpecialList<uint32> stormTimersNormal             {94000, 78600, 70000, 87000}
 MySpecialList<uint32> stormTimersHeroic             {84100, 68700, 61300, 76500};
 MySpecialList<uint32> stormTimersMythic             {57900, 51600, 64700, 57400};
 
-MySpecialList<uint32> darkTitanTimer                {95000, 90000, 150000, 90000};
-MySpecialList<uint32> nightOrbTimer                 {39000, 45000, 60000, 40000};
+MySpecialList<uint32> const darkTitanTimers         {95000, 90000, 150000, 90000};
+MySpecialList<uint32> const nightOrbTimers          {39000, 45000, 60000, 40000};
 
 Position const positionsOfStatues[4]
 {
@@ -343,7 +343,6 @@ public:
     {
         boss_guldanAI(Creature* creature) : BossAI(creature, DATA_GULDAN) 
         {
-            SetCorrectTimers();
             JustReachedHome();
             me->m_CombatDistance = 10;
             _introDone = false;
@@ -383,6 +382,7 @@ public:
                 souls.pop();
             
             _Reset();
+            SetCorrectTimers();
             me->RemoveAllAreaObjects();
             
             currentAdd = -1;
@@ -991,6 +991,13 @@ public:
                     Talk(SAY_PEREPHASE_2);
                     EventPerephaseToThird();
 
+                    // the first cast of each is scheduled below, so the lists go on with the second
+                    SetCorrectTimers();
+                    eyeOfGuldanTimer.pop_front();
+                    blackHarvestTimer.pop_front();
+                    if (!IsMythicRaid()) // the mythic list already starts with the second storm
+                        stormTimer.pop_front();
+
                     uint32 timer = 0;  
                     if (IsMythicRaid())
                         timer = 55700;
@@ -1517,7 +1524,7 @@ Position const titansPos[4]
     {378.72f, 3133.25f, 314.56f, 3.13f}
 };
 
-MySpecialList<Position> spherePos
+MySpecialList<Position> const spherePositions
 {
     {250.15f, 3148.02f, 465.85f, 6.06f},
     {300.53f, 3170.00f, 465.85f, 4.16f},
@@ -1539,6 +1546,8 @@ public:
 
         bool isFlameOrSoulsever;
         uint8 darkTitanCasts;
+        MySpecialList<uint32> darkTitanTimer, nightOrbTimer;
+        MySpecialList<Position> spherePos;
 
         void IsSummonedBy(Unit*) override
         {
@@ -1553,6 +1562,9 @@ public:
             events.Reset();
             isFlameOrSoulsever = true;
             darkTitanCasts = 0;
+            darkTitanTimer = darkTitanTimers;
+            nightOrbTimer = nightOrbTimers;
+            spherePos = spherePositions;
         }
 
         void JustDied(Unit* who) override
