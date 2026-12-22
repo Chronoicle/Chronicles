@@ -812,7 +812,7 @@ struct npc_en_nightmother : public ScriptedAI
     }
 
     EventMap events;
-    uint32 jumpTimer;
+    uint32 jumpTimer = 0;
 
     void Reset() override
     {
