@@ -50,7 +50,7 @@ Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), H
 
 ## Mounts from later expansions (#424)
 
-22 Dec 21:39 UTC: the models of all 654 mounts are published through the launcher (build `e0657e18753e287ece0094b3debd1189`). Still to do, in this order: review `fix_424_all_mounts.sql` (651 mounts, tested on the realm database in a rolled-back transaction), restart with the owner's OK after a backup, then `fix_424_shop_mounts.sql` (655 products). `hotfix_data` must stay below 8,190 rows (6,084 after this): the client asks for all of them in one packet and the server refuses packets of 64 KB.
+The models of all 654 mounts were published on 22 Dec 21:39 UTC and rolled back at 21:50 UTC (see `CHANGES.md`): a new build must keep every local index file under about 60,000 entries, by choosing encoding keys that fall in index files with room. Still to do, in this order: publish a corrected build, review `fix_424_all_mounts.sql` (651 mounts, tested on the realm database in a rolled-back transaction), restart with the owner's OK after a backup, then `fix_424_shop_mounts.sql` (655 products). `hotfix_data` must stay below 8,190 rows (6,084 after this): the client asks for all of them in one packet and the server refuses packets of 64 KB.
 
 The uwow client holds 714 mounts that the stock client lacks, already in the Legion model format. Three are being tested: Ivory Cloud Serpent (spell 315014), Mighty Caravan Brutosaur (264058), Alunira (447213). Their server rows are live. The models are only in `E:\Chronicles-Lab\MountTest` on the owner's PC, so do not teach these mounts to players before a client update ships them. Scripts: `Documents\Codex\mount-port-20261222`.
 
