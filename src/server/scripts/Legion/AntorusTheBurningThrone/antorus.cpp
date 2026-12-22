@@ -330,6 +330,9 @@ class spell_atbt_soulburn : public AuraScript
 
         target->CastSpell(target, 253601);
 
+        if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_EXPIRE)
+            return;
+
         std::list<Player*> players;
         target->GetPlayerListInGrid(players, 8.0f);
         players.remove_if([target](Player* player)
