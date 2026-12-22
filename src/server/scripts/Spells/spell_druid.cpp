@@ -1084,8 +1084,8 @@ class spell_dru_travel_form : public SpellScriptLoader
                         return;
                     if (Player* caster = GetCaster()->ToPlayer())
                     {
-                        // location not known yet (transfer, login): keep the current form, like Unit::UpdateMount
-                        if (caster->IsBeingTeleported() || !caster->GetCurrentZoneID() || !caster->GetCurrentAreaID())
+                        // the location is not valid during a transfer: keep the current form
+                        if (caster->IsBeingTeleported())
                             return;
 
                         if (caster->IsInWater())
@@ -1126,6 +1126,9 @@ class spell_dru_travel_form : public SpellScriptLoader
                                     canFly = false;
                                     break;
                                 default:
+                                    // unknown area (0): keep a flight that is already there, never start one
+                                    if (fly && !caster->GetCurrentAreaID())
+                                        break;
                                     if (!caster->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                         canFly = false;
                                     break;

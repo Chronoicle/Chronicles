@@ -14687,8 +14687,6 @@ MountCapabilityEntry const* Unit::GetMountCapability(uint32 mountType) const
     }
     else if (auto areaTable = sAreaTableStore.LookupEntry(areaId))
         mountFlags = areaTable->MountFlags;
-    else if (auto zoneTable = sAreaTableStore.LookupEntry(GetCurrentZoneID())) // no row for the area: use the zone, like UpdateMount
-        mountFlags = zoneTable->MountFlags;
 
     LiquidData liquid;
     auto liquidStatus = GetMap()->getLiquidStatus(GetPositionX(), GetPositionY(), GetPositionZ(), MAP_ALL_LIQUIDS, &liquid);

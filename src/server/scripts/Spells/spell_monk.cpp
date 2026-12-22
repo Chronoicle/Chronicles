@@ -916,8 +916,8 @@ class spell_monk_remove_zen_flight : public SpellScriptLoader
         
                     if (Player* _player = GetCaster()->ToPlayer())
                     {
-                        // location not known yet (transfer, login): keep Zen Flight, like Unit::UpdateMount
-                        if (_player->IsBeingTeleported() || !_player->GetCurrentZoneID() || !_player->GetCurrentAreaID())
+                        // the location is not valid during a transfer: keep Zen Flight
+                        if (_player->IsBeingTeleported())
                             return;
 
                         bool canFly = !_player->GetMap()->IsDungeon() && !_player->GetMap()->IsBattlegroundOrArena();
@@ -932,7 +932,8 @@ class spell_monk_remove_zen_flight : public SpellScriptLoader
                                 canFly = false;
                                 break;
                             default:
-                                if (!_player->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
+                                // unknown area (0): keep the flight that is already there
+                                if (_player->GetCurrentAreaID() && !_player->CanUseFlyingMountHere()) // MountCapability.db2: riding skill, Draenor and Broken Isles Pathfinder
                                     canFly = false;
                                 break;
                         }
