@@ -8,15 +8,18 @@
 .env next to this file (chmod 600): DISCORD_TOKEN, GITHUB_TOKEN (fine-grained, this repository only, Issues read and write).
 A reply to a report becomes a comment on its issue, and so does a short message from its author within 10 minutes. Longer
 ones are new reports: players often post several bugs in a row. state.json keeps the place in each channel, so messages
-sent while the bot was down are picked up later.
+sent while the bot was down are picked up later. The first start goes through each channel's whole history and leaves out
+what GitHub already links to and what the old bot marked as read.
 ponytail: polls instead of holding a gateway connection, so the bot looks offline and edited messages are not followed.
 """
-import json, os, sys, time, urllib.error, urllib.request
+import json, os, re, sys, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUILD, REPO = "1552349612726161459", "Chronoicle/Chronicles"
 LABELS = {"bug-reports": "bug", "suggestions": "suggestion"}
 SAME_REPORT = 600, 60   # an author's next message within this many seconds and shorter than this belongs to their last report
+
+OLD_BOT_MARKS, OLD_BOT_END = {"📝", "💡"}, 1797638400    # memo and light bulb; dropped on 2026-12-19
 
 
 def env():
@@ -43,13 +46,27 @@ def discord(method, path, body=None):
                 {"Authorization": "Bot " + env()["DISCORD_TOKEN"], "User-Agent": "DiscordBot (private, 1)"}, body)
 
 
-def github(path, body):
-    return call("POST", "https://api.github.com/repos/" + REPO + path,
+def github(path, body=None):
+    return call("POST" if body else "GET", "https://api.github.com/repos/" + REPO + path,
                 {"Authorization": "Bearer " + env()["GITHUB_TOKEN"], "User-Agent": "bot", "Accept": "application/vnd.github+json"}, body)
 
 
 def sent(message):
     return (int(message["id"]) >> 22) / 1000 + 1420070400
+
+
+def linked():
+    """The Discord messages that issues and their comments link to: message ID -> issue number."""
+    out = {}
+    for kind in ("issues", "issues/comments"):
+        page, got = 1, [0] * 100
+        while len(got) == 100:
+            got = github("/%s?state=all&per_page=100&page=%d" % (kind, page))
+            page += 1
+            for i in got:
+                for m in re.findall(r"discord\.com/channels/%s/\d+/(\d+)" % GUILD, i["body"] or ""):
+                    out.setdefault(m, i.get("number") or int(i["issue_url"].rsplit("/", 1)[1]))
+    return out
 
 
 def text_of(m, channel):
@@ -62,6 +79,10 @@ def text_of(m, channel):
 def handle(m, channel, label, state):
     """Files one message. Returns the issue number, or None when the message is no report."""
     if m["author"].get("bot") or m["type"] not in (0, 19) or not (m["content"].strip() or m["attachments"]):
+        return None
+    if m["id"] in state["issues"]:
+        return None
+    if sent(m) < OLD_BOT_END and any(r["emoji"]["name"] in OLD_BOT_MARKS for r in m.get("reactions", [])):
         return None
     author = channel + ":" + m["author"]["id"]
     parent = (m.get("message_reference") or {}).get("message_id") if m["type"] == 19 else None
@@ -94,11 +115,7 @@ def save(state):
 
 
 def poll(channel, label, state):
-    after = state["seen"].get(channel)
-    if after is None:   # first start: begin with the next message
-        newest = discord("GET", "/channels/%s/messages?limit=1" % channel)
-        state["seen"][channel] = newest[0]["id"] if newest else "0"
-        return save(state)
+    after = state["seen"].get(channel, "0")
     for m in sorted(discord("GET", "/channels/%s/messages?limit=100&after=%s" % (channel, after)), key=lambda m: int(m["id"])):
         issue = handle(m, channel, label, state)
         state["seen"][channel] = m["id"]
@@ -141,8 +158,7 @@ def run():
         with open(os.path.join(HERE, "state.json")) as f:
             state = json.load(f)
     except FileNotFoundError:
-        state = {"seen": {}, "issues": {}, "last": {}}
-    env()["GITHUB_TOKEN"]
+        state = {"seen": {}, "issues": linked(), "last": {}}
     watched = [(named(name), label) for name, label in LABELS.items()]
     print("watching", watched, flush=True)
     while True:
