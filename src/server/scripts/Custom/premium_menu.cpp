@@ -15,6 +15,7 @@
  */
 #include "ScriptMgr.h"
 #include "ScriptedCreature.h"
+#include "PassiveAI.h"
 #include "ScriptedGossip.h"
 #include "Chat.h"
 #include "ChatPackets.h"
@@ -265,9 +266,9 @@ class npc_premium_helper : public CreatureScript
 public:
     npc_premium_helper() : CreatureScript("npc_premium_helper") { }
 
-    struct npc_premium_helperAI : public ScriptedAI
+    struct npc_premium_helperAI : public NullCreatureAI   // never attacks: it carries a player faction
     {
-        npc_premium_helperAI(Creature* creature) : ScriptedAI(creature) { }
+        npc_premium_helperAI(Creature* creature) : NullCreatureAI(creature) { }
 
         void IsSummonedBy(Unit* summoner) override
         {
