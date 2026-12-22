@@ -694,18 +694,19 @@ struct boss_elisande : BossAI
                     {
                         events.DelayEvents(200);
                         Talk(SAY_SPANNING_SINGULARITY);
+                        ++singularityCount; // before the cast, SpellHitTarget uses it
                         DoCast(SPELL_SPANNING_SINGULARITY_FILTER);
                     }
-                    else if (singularityCount < singularityPos.size() && singularityCount < echoGuidVector[0].size())
+                    else if (singularityCount < singularityPos.size())
                     {
-                        if (IsMythicRaid())
+                        if (IsMythicRaid() && singularityCount < echoGuidVector[0].size())
                             if (auto echo = Creature::GetCreature(*me, echoGuidVector[0][singularityCount]))
                                 echo->GetAI()->DoAction(ACTION_1);
 
                         for (auto pos : singularityPos[singularityCount])
                             me->CastSpell(pos, GetSingularitySpellId(), false);
+                        ++singularityCount;
                     }
-                    ++singularityCount;
                     singularityTimeList.pop_front();
                     if (!singularityTimeList.empty())
                         events.RescheduleEvent(EVENT_SPANNING_SINGULARITY, singularityTimeList.front());
