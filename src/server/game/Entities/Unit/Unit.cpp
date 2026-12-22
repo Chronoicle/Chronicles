@@ -8737,6 +8737,12 @@ bool Unit::HandleDummyAuraProc(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect
                     if (dummySpell->IsTargetingArea())
                         return false;
 
+                    // Only single-target damage counts: the extra targets of Incinerate with Fire and Brimstone
+                    // must not grant a shield each. Other spells keep it, so a Havoc copy still counts (#249)
+                    if (procSpell && procSpell->Id == 29722 && HasAura(196408) &&
+                        spell && spell->m_targets.GetUnitTarget() && spell->m_targets.GetUnitTarget() != victim)
+                        return false;
+
                     Unit* warlock = nullptr;
                     Unit* pet = nullptr;
 
