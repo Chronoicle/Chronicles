@@ -1101,7 +1101,7 @@ end
 
 -- Purchase under the preview; an owned morph gets Use / Remove instead (artifact levels are bought in their panel)
 UpdatePreviewButtons = function()
-    local p = previewed
+    local p = lists[shownCat] and previewed or nil   -- nothing to press while the list loads again
     local morph = p ~= nil and p.type == TYPE_MORPH and p.known
     preview.buy:SetShown(p ~= nil and not p.known and p.type ~= TYPE_ARTLEVEL)
     preview.use:SetShown(morph)
@@ -1553,7 +1553,11 @@ local function OnMessage(msg)
         end
         incoming, incomingIlv = {}, nil
         if cat and cat == shownCat and frame:IsShown() then
-            Preview(previewed and products[previewed.id])   -- after a purchase its card and buttons change
+            local again   -- the picked product as this list has it: owned now, a new price, or gone
+            for _, p in ipairs(lists[cat]) do
+                if previewed and p.id == previewed.id then again = p end
+            end
+            Preview(again)
         end
     elseif command == "PERK" then
         local id, price, has, flags, name = rest:match("^(%d+) (%d+) ([01]) #(%d+) ?(.*)$")
