@@ -665,6 +665,11 @@ public:
                 case SPELL_EMPOWERED_EYE_OF_GULDAN:
                 {
                     Unit* vict = me->getVictim();
+                    if (!vict)
+                        vict = SelectTarget(SELECT_TARGET_RANDOM, 0, 0.0f, true);
+                    if (!vict)
+                        break;
+
                     for (uint8 i = 0; i < (spell->Id == SPELL_EMPOWERED_EYE_OF_GULDAN ? 1 : 3); ++i)
                         me->SummonCreature(spell->Id == SPELL_EYE_OF_GULDAN ? NPC_EYE_OF_GULDAN : NPC_EMPOWERED_EYE_OF_GULDAN, vict->GetPositionX() +frand(-7.0f, 7.0f), vict->GetPositionY() + frand(-7.0f, 7.0f), 465.93f);
                     break;
