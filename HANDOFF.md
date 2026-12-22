@@ -1,13 +1,13 @@
 # Handoff: current state (update at the end of every task)
 
-Last updated: 2026-12-22 16:15 UTC by Claude (Christian's lead session in Orca).
+Last updated: 2026-12-22 19:45 UTC by Claude (Christian's lead session in Orca).
 
 History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-until-2026-11-03.md`. It is useful for how a fix was made, not for what is live: the world database was rebuilt in December 2026 (see `AGENTS.md`, "Database notes").
 
 ## Where we are
 
 - **One public realm, "Chronicles"**, at `chronicles-wow.com` since 2026-12-16: Gigahost gateway, then the homelab VM. Server map and access are in `AGENTS.md`.
-- **The live worldserver is `main` at d9eb00e**, deployed 2026-12-22 15:59 UTC (owner: "restart now"). Binary sha256 `d88ce9d77876c95f...`, homelab build `~/chronicles-build/build-bugs1222`. Rollback binary `/opt/chronicles/bin/worldserver.bak-d9eb00e-20261222-1600` (that is `c0e9fc5`, live before since 2026-12-22 13:52 UTC).
+- **The live worldserver is `main` at fc195c2**, deployed 2026-12-22 19:39 UTC (owner: "restart now"). Binary sha256 `89f702000dcf56ae...`, homelab build `~/chronicles-build/build-bugs1222`. Rollback binary `/opt/chronicles/bin/worldserver.bak-fc195c2-20261222-1939` (that is `d9eb00e`, live before since 2026-12-22 15:59 UTC).
 - **Direction (owner, 2026-12-19):** match uwow.biz's plain Legion x100 realm, then go our own way. Tracking issue #243, document `docs/uwow-parity.md` (draft PR #244).
 - The deploy lock is `/opt/chronicles/DEPLOY.lock` (PR #305). None is held.
 - Every deploy has a `Live:` comment on its issues with sha256, backup, checks and undo. `CHANGES.md` has one line per deploy.
@@ -32,8 +32,9 @@ History up to 2026-11-03 (the old Contabo server) is in `docs/archive/HANDOFF-un
 | 22 Dec 13:52 | `c0e9fc5` | PRs #390 to #394 (#335, #64, #249, #248, #300), ten SQL fixes |
 | 22 Dec 13:53 | launcher manifest | ChroniclesShop addon for every player (#64). Undo: `manifest_before_shop_20261222.json` on the VPS |
 | 22 Dec 15:59 | `d9eb00e` | Discord bug reports #398 to #402 and #405 to #407 (PRs #410 #412 #413 #414 #416 #417 #418), seven SQL fixes |
+| 22 Dec 19:39 | `fc195c2` | Stuck loading screen #103 #404 (PR #378), Premium Helper #422 (PR #423), hotfix rows for three test mounts #424 (PR #425) |
 
-Still open from the Discord reports: #403 and #404 (`needs-info`), 26205 in #405, and the follow-ups #411, #415, #419 and #420. The suggestions #408 and #409 wait for the owner. Quests 27670 and 24469 are closed for now by the owner until a player reports them again.
+Still open from the Discord reports: #403 (`needs-info`), 26205 in #405, and the follow-ups #411, #415, #419 and #420. The suggestions #408 and #409 wait for the owner. Quests 27670 and 24469 are closed for now by the owner until a player reports them again.
 
 Confirmed in game by the owner: #282, #337, #339. Almost everything else is labelled `live` + `needs-test`.
 
@@ -47,6 +48,12 @@ Val'sharah (#380): Tyrande 102938 and Elothir 92783 are not missing. They ride 1
 
 Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), Highmountain 40520 item, Stormheim 38624 credit, Argus 47883, Cathedral Aegis #198, dungeon bonus-quest spawns, Shaman hall scenario 1038, artifact chests without loot, allied race scenarios (Void Elf, Lightforged, Nightborne), #350 cosmetic leftovers. The DB2 data in the reports says retail values; check before fixing.
 
+## Mounts from later expansions (#424)
+
+The uwow client holds 714 mounts that the stock client lacks, already in the Legion model format. Three are being tested: Ivory Cloud Serpent (spell 315014), Mighty Caravan Brutosaur (264058), Alunira (447213). Their server rows are live. The models are only in `E:\Chronicles-Lab\MountTest` on the owner's PC, so do not teach these mounts to players before a client update ships them. Scripts: `Documents\Codex\mount-port-20261222`.
+
+After a stuck login, look in `Server.log` for `no connection initializer from client` and whether `HandleConnectToFailed` follows. If it does not, the server has to send a new `SMSG_CONNECT_TO` itself (separate change).
+
 ## Open pull requests
 
 | PR | What | State |
@@ -56,7 +63,6 @@ Still open from the audit, not assigned: Azsuna (42370, 42371, 37530 credits), H
 | #297 (draft) | Tool: apply a character snapshot | Draft |
 | #244 (draft) | `docs/uwow-parity.md` | Draft on the owner's wish |
 | #242 | Companion: read-only creature lookup | Open |
-| #378 | #103, #404 stuck loading screen: 10 s limit on the connection handshake (C++) | Open, not deployed. After the deploy, check that a stuck client reports the closed connection (see the pull request) |
 | #384 | #198: Cathedral bats fly down after Domatrax, so Mephistroth can appear. `fix_198_bats_path.sql`, 4 rows, no build needed | SQL not applied, not tested in game |
 
 Branches without a pull request: `chronoicle/335-tormentorum`, `-335-ashgolm`, `-335-cordana` (Vault of the Wardens, not reviewed; Cordana's code and SQL go together), `chronoicle/334-object-names` (17 of 551 garbled object names), `chronoicle/252-wp6-everbloom-data`, `chronoicle/209-english-quest-texts` (owner: do not apply; #336 keeps the 200 rows).
