@@ -3,7 +3,7 @@
 Read this first, then `HANDOFF.md` (current state and what is open), `README.md` (how people and agents share work) and `docs/uwow-parity.md` (the current direction). `CHANGES.md`, `docs/NOTES.md` and `docs/archive/` are history and lessons.
 `CLAUDE.md` is a link to this file. Claude, ChatGPT/Codex and any other agent follow the same rules.
 
-Last full revision: 2026-12-19 (#250). The realm moved in December 2026 and the way of working changed with it. Anything that names the Contabo server `184.174.37.33`, the Linux user `wow`, tmux sessions, `~/legion`, `~/LegionCore`, Grok, Herdr, Cursor, a "server session" or a Discord bot describes a setup that no longer exists (owner decision 2026-12-19). Those texts are kept only in `docs/archive/`, and most of `CHANGES.md` is from that time.
+Last full revision: 2026-12-19 (#250). The realm moved in December 2026 and the way of working changed with it. Anything that names the Contabo server `184.174.37.33`, the Linux user `wow`, tmux sessions, `~/legion`, `~/LegionCore`, Grok, Herdr, Cursor, a "server session" or the old Discord bot (`~/discord-bot/bugs.py`) describes a setup that no longer exists (owner decision 2026-12-19). Those texts are kept only in `docs/archive/`, and most of `CHANGES.md` is from that time.
 
 ## Direction (owner decision 2026-12-19)
 
@@ -60,7 +60,7 @@ Task list: issues in Chronoicle/Chronicles and the project board "Chronicles" (h
 
 Issue body for bugs: **Reporter** · **Where** (zone/dungeon, difficulty) · **What happens** · **What should happen** · **Steps** · **IDs** (NPC/spell/quest/item) · **Screenshots/video**.
 
-There is no Discord bot and no automatic changelog. The `Live:` comment and `CHANGES.md` are the record; Christian or Gabriel tell players themselves.
+The Discord bot (`tools/discord/bot.py`, #396) turns new messages in #bug-reports and #suggestions into issues labelled `bug` or `suggestion`, not triaged yet. It runs on the homelab as `chr` in `~/discord-bot` (user service `chronicles-discord`). After a deploy that players notice, write a short changelog for them and post it there with `python3 ~/discord-bot/bot.py changelog -`. The `Live:` comment and `CHANGES.md` stay the record.
 
 ## Server map (since 2026-12-16)
 

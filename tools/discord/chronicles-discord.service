@@ -1,0 +1,13 @@
+# ~/.config/systemd/user/chronicles-discord.service on the homelab, user chr
+[Unit]
+Description=Chronicles Discord bot
+
+[Service]
+ExecStart=/usr/bin/python3 %h/discord-bot/bot.py run
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+MemoryMax=100M
+
+[Install]
+WantedBy=default.target
