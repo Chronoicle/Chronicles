@@ -586,6 +586,7 @@ struct boss_tos_kiljaeden : BossAI
                 if (++shadowsoulDiedCount == 5)
                 {
                     Talk(SAY_STAGE_5);
+                    me->InterruptNonMeleeSpells(false, SPELL_DECEIVER_VEIL_AT); // else its end hides the boss again
                     me->RemoveFlag(UNIT_FIELD_FLAGS, UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_NOT_SELECTABLE);
                     me->RemoveAurasDueToSpell(SPELL_DECEIVER_VEIL_AT);
                     me->RemoveAreaObject(SPELL_DECEIVER_VEIL_AT);

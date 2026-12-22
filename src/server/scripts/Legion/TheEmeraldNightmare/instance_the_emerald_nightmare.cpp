@@ -49,7 +49,7 @@ public:
             SetBossNumber(MAX_ENCOUNTER);
         }
 
-        std::map<uint32, ObjectGuid> eggGUIDconteiner;
+        GuidSet eggGUIDconteiner;
         ObjectGuid IlgynothDoorGUID;
         ObjectGuid cenariusPortalGUID;
 
@@ -115,7 +115,7 @@ public:
                     AddToDamageManager(creature);
                     break;
                 case NPC_SURGING_EGG_SAC:
-                    eggGUIDconteiner[creature->GetEntry()] = creature->GetGUID();
+                    eggGUIDconteiner.insert(creature->GetGUID());
                     break;
             }
         }
@@ -187,8 +187,8 @@ public:
                     switch (state)
                     {
                         case IN_PROGRESS:
-                            for (auto itr : eggGUIDconteiner)
-                                if (auto egg = instance->GetCreature(itr.second))
+                            for (auto const& guid : eggGUIDconteiner)
+                                if (auto egg = instance->GetCreature(guid))
                                     if (!egg->IsAlive())
                                         egg->Respawn();
                             break;

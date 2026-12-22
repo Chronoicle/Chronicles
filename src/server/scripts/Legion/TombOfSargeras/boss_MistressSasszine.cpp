@@ -363,7 +363,7 @@ struct boss_mistress_sasszine : BossAI
         {
             if (me->HealthBelowPct(dreadSharkHealthPct))
             {
-                dreadSharkHealthPct -= 15;
+                dreadSharkHealthPct = dreadSharkHealthPct > 15 ? dreadSharkHealthPct - 15 : 0;
                 spawnFishTimer = 22000;
                 me->CastSpell(me, SPELL_DREAD_SHARK_DUMMY, true);
             }
@@ -1191,7 +1191,7 @@ public:
             return false;
 
         if (Creature* boss = target->ToCreature())
-            if (boss->GetAI()->GetData(A_HYDRA))
+            if (boss->GetAI()->GetData(A_TARTAR))
                 return true;
 
         return false;

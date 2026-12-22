@@ -127,7 +127,7 @@ public:
             me->GetAreaTriggersWithEntryInRange(list, 13251, ObjectGuid::Empty, 80.0f);
             for (std::list<AreaTrigger*>::const_iterator itr = list.begin(); itr != list.end(); itr++)
                 (*itr)->RemoveFromWorld();
-            if (IsMythicRaid())
+            if (me->IsAlive() && IsMythicRaid())
             {
                 for (uint8 j = 0; j < 4; ++j)
                 {
@@ -298,6 +298,10 @@ public:
                         {
                             uint8 color = eggsColors.front();
                             eggsColors.pop_front();
+
+                            if (eggs[i].empty())
+                                continue;
+
                             if (eggsCasts[color] == SPELL_ENQUBATION_GREEN)
                             {
                                 for (const auto& guid : eggs[i])
@@ -312,7 +316,7 @@ public:
                                     }
                             }
                             else
-                                if (Creature* egg = instance->instance->GetCreature(eggs[i][urand(0, eggs[i].size())]))
+                                if (Creature* egg = instance->instance->GetCreature(eggs[i][urand(0, eggs[i].size() - 1)]))
                                 {
                                     if (!egg->IsAlive())
                                         egg->Respawn(true);
@@ -516,16 +520,10 @@ public:
 
         InstanceScript* instance;
 
-        uint32 CheckTimer;
-        uint32 EvadeTimer;
+        uint32 CheckTimer = 2000;
+        uint32 EvadeTimer = 5000;
         Position const jumppoint = { 5892.11f, -898.21f, 2919.83f, 5.7f };
 
-
-        void Initialize()
-        {
-            CheckTimer = 2000;
-            EvadeTimer = 5000;
-        }
 
         void Reset() override
         {

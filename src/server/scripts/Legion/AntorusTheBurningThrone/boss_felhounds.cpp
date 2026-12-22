@@ -256,21 +256,21 @@ struct boss_felhounds_encounters : public BossAI
             {
                 if (player->GetSpecializationRole() == ROLES_HEALER)
                 {
-                    if (tempHealers[0] > tempHealers[1])
+                    if (tempHealers[0].size() > tempHealers[1].size())
                         tempHealers[1].push_back(player->GetGUID());
                     else
                         tempHealers[0].push_back(player->GetGUID());
                 }
                 else if (player->GetSpecializationRole() == ROLES_DPS)
                 {
-                    if (tempDamagers[0] > tempDamagers[1])
+                    if (tempDamagers[0].size() > tempDamagers[1].size())
                         tempDamagers[1].push_back(player->GetGUID());
                     else
                         tempDamagers[0].push_back(player->GetGUID());
                 }
                 else if (player->GetSpecializationRole() == ROLES_TANK)
                 {
-                    if (tempTanks[0] > tempTanks[1])
+                    if (tempTanks[0].size() > tempTanks[1].size())
                         tempTanks[1].push_back(player->GetGUID());
                     else
                         tempTanks[0].push_back(player->GetGUID());

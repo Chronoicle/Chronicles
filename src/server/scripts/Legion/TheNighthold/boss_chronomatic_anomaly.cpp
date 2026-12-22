@@ -70,7 +70,6 @@ enum Spells
 
 enum eEvents
 {
-    EVENT_BURST_OF_TIME             = 1,
     EVENT_CHRONOMETRIC_PARTICLES    = 2,
     EVENT_TIME_RELEASE              = 3,
     EVENT_TIME_BOMB                 = 4,
@@ -99,6 +98,7 @@ public:
         uint8 speedCounter = 0;
         uint32 anomalySpeed = 0;
         uint32 burstTimer = 0;
+        uint32 burstDelay = 0; // not in events: every speed change resets those
         uint32 burstSpell = 0;
 
         void Reset() override
@@ -136,18 +136,18 @@ public:
             if (IsMythicRaid())
             {
                 burstTimer = 3000;
-                events.RescheduleEvent(EVENT_BURST_OF_TIME, 2000);
+                burstDelay = 2000;
                 events.RescheduleEvent(EVENT_CHANGE_SPEED, 12000);
             }
             else if (IsHeroicRaid())
             {
                 burstTimer = 4000;
-                events.RescheduleEvent(EVENT_BURST_OF_TIME, 8000);
+                burstDelay = 8000;
             }
             else
             {
                 burstTimer = 5000;
-                events.RescheduleEvent(EVENT_BURST_OF_TIME, 14000);
+                burstDelay = 14000;
             }
         }
 
@@ -363,6 +363,13 @@ public:
 
             events.Update(diff);
 
+            burstDelay -= std::min(burstDelay, diff);
+            if (!burstDelay && (!me->HasUnitState(UNIT_STATE_CASTING) || (IsMythicRaid() && phaseOverwhelming)))
+            {
+                DoCast(me, SPELL_BURST_OF_TIME, true);
+                burstDelay = burstTimer;
+            }
+
             if (me->HasUnitState(UNIT_STATE_CASTING))
                 return;
 
@@ -370,10 +377,6 @@ public:
             {
                 switch (eventId)
                 {
-                    case EVENT_BURST_OF_TIME:
-                        DoCast(me, SPELL_BURST_OF_TIME, true);
-                        events.RescheduleEvent(EVENT_BURST_OF_TIME, burstTimer);
-                        break;
                     case EVENT_CHRONOMETRIC_PARTICLES:
                         DoCastVictim(SPELL_CHRONOMETRIC_PARTICLES);
                         events.RescheduleEvent(EVENT_CHRONOMETRIC_PARTICLES, 6000);
@@ -381,7 +384,7 @@ public:
                     case EVENT_TIME_RELEASE:
                         DoCast(me, SPELL_TIME_RELEASE_FILTER, true);
                         timeReleaseCounter++;
-                        if (timerBombCounter == 1)
+                        if (timeReleaseCounter == 1)
                         {
                             if (anomalySpeed == SPELL_SPEED_NORMAL)
                             {

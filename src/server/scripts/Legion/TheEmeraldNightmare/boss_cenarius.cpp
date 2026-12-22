@@ -1424,7 +1424,7 @@ class spell_cenarius_desiccating_stomp_filter : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        targetsEmpty = targets.size();
+        targetsEmpty = targets.empty();
     }
 
     void OnAfterCast()

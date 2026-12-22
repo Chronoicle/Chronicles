@@ -211,7 +211,7 @@ struct boss_krosus : BossAI
 
         scheduler.Schedule(Seconds(FelBeamTimers[0]), 1, [this](TaskContext context)
         {
-            if (context.GetRepeatCounter() < FelBeamTimers.size())
+            if (context.GetRepeatCounter() + 1 < FelBeamTimers.size())
                 context.Repeat(Seconds(FelBeamTimers[context.GetRepeatCounter() + 1]));
 
             DoCast(me, SpellFelBeamController, true);
@@ -227,7 +227,7 @@ struct boss_krosus : BossAI
 
         scheduler.Schedule(Seconds(OrbOfDestructionTimers[0]), 1, [this](TaskContext context)
         {
-            if (context.GetRepeatCounter() < OrbOfDestructionTimers.size())
+            if (context.GetRepeatCounter() + 1 < OrbOfDestructionTimers.size())
                 context.Repeat(Seconds(OrbOfDestructionTimers[context.GetRepeatCounter() + 1]));
 
             std::list<Player*> playerList;
@@ -253,7 +253,7 @@ struct boss_krosus : BossAI
 
         scheduler.Schedule(Seconds(BurningPitchTimerss[0]), 1, [this](TaskContext context)
         {
-            if (context.GetRepeatCounter() < BurningPitchTimerss.size())
+            if (context.GetRepeatCounter() + 1 < BurningPitchTimerss.size())
                 context.Repeat(Seconds(BurningPitchTimerss[context.GetRepeatCounter() + 1]));
 
             PointList.clear();
