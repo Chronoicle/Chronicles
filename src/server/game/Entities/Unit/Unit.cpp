@@ -8737,6 +8737,11 @@ bool Unit::HandleDummyAuraProc(Unit* victim, DamageInfo* dmgInfoProc, AuraEffect
                     if (dummySpell->IsTargetingArea())
                         return false;
 
+                    // Only single-target damage counts: the extra targets of a spell cast at one unit
+                    // (Incinerate cleave with Fire and Brimstone) must not grant a shield each (#249)
+                    if (spell && spell->m_targets.GetUnitTarget() && spell->m_targets.GetUnitTarget() != victim)
+                        return false;
+
                     Unit* warlock = nullptr;
                     Unit* pet = nullptr;
 
