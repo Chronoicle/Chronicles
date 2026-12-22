@@ -298,6 +298,10 @@ public:
                         {
                             uint8 color = eggsColors.front();
                             eggsColors.pop_front();
+
+                            if (eggs[i].empty())
+                                continue;
+
                             if (eggsCasts[color] == SPELL_ENQUBATION_GREEN)
                             {
                                 for (const auto& guid : eggs[i])
