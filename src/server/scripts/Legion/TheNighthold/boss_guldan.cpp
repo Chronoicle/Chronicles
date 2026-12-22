@@ -999,13 +999,6 @@ public:
                     Talk(SAY_PEREPHASE_2);
                     EventPerephaseToThird();
 
-                    // the first cast of each is scheduled below, so the lists go on with the second
-                    SetCorrectTimers();
-                    eyeOfGuldanTimer.pop_front();
-                    blackHarvestTimer.pop_front();
-                    if (!IsMythicRaid()) // the mythic list already starts with the second storm
-                        stormTimer.pop_front();
-
                     uint32 timer = 0;  
                     if (IsMythicRaid())
                         timer = 55700;
