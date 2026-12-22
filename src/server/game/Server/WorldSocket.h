@@ -137,6 +137,7 @@ private:
     BigNumber _decryptSeed;
     BigNumber _sessionKey;
 
+    TimePoint _initializeDeadline; // unset (epoch) unless waiting for the client's connection initializer; network thread only
     TimePoint _LastPingTime;
     uint32 _OverSpeedPings;
     uint32 _accountId;
