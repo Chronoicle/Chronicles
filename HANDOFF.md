@@ -100,7 +100,7 @@ Confirmed and not started: #275 spell charges ignore haste while recharging (nee
 - #248: the measuring runs on uwow.
 - The custom items and item-level bonus lists that uwow's Legion x100 sends as hotfixes (4,149 items, 260 bonus rows): port or not.
 - #260 and #278: fix or leave.
-- Players still need to be told once to get the new launcher (#222). There is no Discord bot (dropped 2026-12-19).
+- Players still need to be told once to get the new launcher (#222). The Discord bot is in `~/discord-bot` on the homelab since 2026-12-22 (#396, see `AGENTS.md`).
 - Off-site backups: none yet.
 - Passwords of the friend accounts that were shared in chat should be changed.
 
