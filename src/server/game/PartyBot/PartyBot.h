@@ -141,7 +141,7 @@ public:
     // .partybot questtest <class> [race] [max level]: a fresh level-1 quest-test bot (QuestBot.cpp), up to 4 at a time (one per race/class)
     std::string StartQuestTest(Player* gm, std::string text);
     uint32 StopQuestTests();            // .partybot questtest stop: any GM's run (artifact tests too)
-    // .partybot artifacttest druid [spec]: fresh level-110 bots that play the class hall intro, the spec's artifact chain and
+    // .partybot artifacttest <class> [spec]: fresh level-110 bots that play the class hall intro, the spec's artifact chain and
     // the quests after it (ArtifactBot.cpp, #430); without a spec one bot per spec. Returns the text for the GM
     std::string StartArtifactTest(Player* gm, std::string const& text);
 
@@ -192,9 +192,8 @@ private:
 // QuestBot.cpp: the AI of a quest-test bot
 PlayerAI* NewQuestBotAI(Player* bot, ObjectGuid gmGuid, uint8 maxLevel);
 
-// ArtifactBot.cpp (#430): the AI of an artifact-questline bot, and whether the spec has a route
+// ArtifactBot.cpp (#430): the AI of an artifact-questline bot
 PlayerAI* NewArtifactBotAI(Player* bot, ObjectGuid gmGuid, uint32 specId);
-bool HasArtifactRoute(uint32 specId);
 
 // ---- B (DungeonBotAI.cpp, #140): the tank's AI in a dungeon run. The four others keep PartyBotAI with the tank as leader.
 PlayerAI* NewDungeonLeaderAI(Player* tank, uint32 runId);

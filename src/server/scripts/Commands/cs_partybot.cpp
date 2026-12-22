@@ -5,7 +5,7 @@
  * .partybot list                your bots
  * .partybot questtest <class> [race] [max level] | random [race] [count] [max level] | stop   a fresh level-1 bot plays its starting zone's quests and logs
  *                               each quest's result (QUESTBOT lines in Server.log, game/PartyBot/QuestBot.cpp)
- * .partybot artifacttest druid [spec] | stop   fresh level-110 bots play the class hall intro and their artifact questline
+ * .partybot artifacttest <class> [spec] | stop   fresh level-110 bots play the class hall intro and their artifact questline
  *                               (QUESTBOT lines, game/PartyBot/ArtifactBot.cpp, #430)
  * .partybot dungeontest <dungeon id | name | random> [level] | stop   five bots (tank, healer, 3 DPS) queue through the
  *                               Dungeon Finder and clear dungeons, then the next random one (DUNGEONBOT lines, #140)

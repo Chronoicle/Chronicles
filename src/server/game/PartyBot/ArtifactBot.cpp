@@ -1,5 +1,5 @@
 /*
- * Artifact-questline bot (#430): .partybot artifacttest druid [spec]. A fresh level-110 character with very high health
+ * Artifact-questline bot (#430): .partybot artifacttest <class> [spec]. A fresh level-110 character with very high health
  * plays the class hall intro, its spec's artifact chain with the scenario and the class hall quests after it, and logs
  * one result per quest (category server.questbot, like QuestBot.cpp):
  *
@@ -41,6 +41,7 @@
 #include "SpellMgr.h"
 #include "SpellPackets.h"
 #include <algorithm>
+#include <mutex>
 
 namespace
 {
@@ -57,9 +58,10 @@ namespace
 
     Position const DalaranStart(-864.9f, 4404.84f, 737.43f);            // game_tele NewDalaran: area 7502 summons the messenger
     uint32 const BrokenIsles = 1220;
-    std::vector<uint32> const WorldMaps = { 0, 1, 571, BrokenIsles, 1540 };     // where the quests outside scenarios play
-    uint32 const ForgeQuest = 40651;                                    // buy the first artifact trait
-    uint32 const DruidForge = 244734;                                   // the Seed of Ages in the Dreamgrove
+    // where the quests outside scenarios play: continents, Deepholm, and the class halls with a map of their own
+    std::vector<uint32> const WorldMaps = { 0, 1, 571, 646, 870, 1107, BrokenIsles, 1469, 1479, 1502, 1512, 1513, 1514, 1519, 1540 };
+    // criteria trees "buy an artifact trait" (criteria type 191), one per class
+    std::set<int32> const TraitCriteria = { 45896, 46331, 46403, 46473, 46595, 46763, 46798, 46833, 46840, 46860, 47008, 53142 };
     size_t const MaxPlaces = 15;
 
     struct Route
@@ -68,16 +70,130 @@ namespace
         std::vector<uint32> Quests;
     };
 
-    // Druid: intro, the spec's chain, the class hall after it. 42438 (Feral) is a side quest of 42439, not in the chain
-    std::vector<uint32> const DruidIntro = { 40643, 41106, 40644, 40645, 40646 };
-    std::vector<uint32> const DruidHall = { 41255, 40651, 41332 };
-    std::vector<Route> const DruidRoutes =
+    struct ClassRoute
     {
-        { 102, { 40783, 40784, 40785, 40834, 40835, 40837, 40838, 40900 } },    // Balance: Scythe of Elune
-        { 103, { 42428, 42439, 42440, 42430 } },                                // Feral: Fangs of Ashamane
-        { 104, { 41468, 41782, 41783, 41790, 41791, 41792, 40647, 41918 } },    // Guardian: Claws of Ursoc
-        { 105, { 40649, 41422, 41449, 41436, 41690, 41689 } },                  // Restoration: G'Hanir
+        uint8 Class;
+        uint32 Forge;                   // its artifact forge
+        std::vector<uint32> Intro;      // up to the choice of the first weapon
+        std::vector<Route> Specs;
+        std::vector<uint32> Hall;       // the class hall, up to the first trait and what follows it
     };
+
+    // From quest_template_addon's chains; each spec's chain hangs on the hidden "<spec> Chosen" quest its weapon choice gives.
+    // Quests of the other faction are skipped (AllowableRaces, HordeOnly below)
+    std::vector<ClassRoute> const Routes =
+    {
+        { CLASS_WARRIOR, 245726, { 42814, 42815, 41052, 38904, 39654, 40579 },
+            {
+                { 71, { 41105 } },                                                      // Arms: Strom'kar
+                { 72, { 40043 } },                                                      // Fury: Warswords of the Valarjar
+                { 73, { 39191 } },                                                      // Protection: Scale of the Earth-Warder
+            },
+            { 39530, 39192, 39214 } },
+        { CLASS_PALADIN, 241144, { 38710, 40408 },
+            {
+                { 65, { 42231, 42377, 42120 } },                                        // Holy: The Silver Hand
+                { 66, { 42000, 42002, 42005, 42017 } },                                 // Protection: Truthguard
+                { 70, { 42770, 42771, 42772, 42773, 42774, 38376 } },                   // Retribution: Ashbringer
+            },
+            { 38576, 38566, 39722, 38933 } },
+        { CLASS_HUNTER, 245037, { 40384, 41415, 40618 },
+            {
+                { 253, { 41541, 41574, 42158, 42185, 41009 } },                         // Beast Mastery: Titanstrike
+                { 254, { 41540, 40392, 40400, 40402, 40403, 40419, 40952 } },           // Marksmanship: Thas'dorah (one of 4040x per race)
+                { 255, { 41542, 40385, 41008 } },                                       // Survival: Talonclaw
+            },
+            { 40953, 40954, 40955, 41053, 41047, 40958 } },
+        { CLASS_ROGUE, 249516, { 40832, 40839, 40840 },
+            {
+                { 259, { 42501, 42502, 42503, 42539, 42568, 42504, 42627 } },           // Assassination: The Kingslayers (the last one per faction)
+                { 260, { 40847, 40849 } },                                              // Outlaw: The Dreadblades
+                { 261, { 41919, 41920, 41921, 41922, 41924 } },                         // Subtlety: Fangs of the Devourer
+            },
+            { 40950, 40994, 40995, 40996, 40997, 43007 } },
+        { CLASS_PRIEST, 246320, { 40705, 40706 },
+            {
+                { 256, { 41625, 41626, 41627, 41628, 41629, 41630, 41631, 41632 } },    // Discipline: Light's Wrath
+                { 257, { 41957, 41966, 41967, 41993, 42074 } },                         // Holy: T'uure
+                { 258, { 40710 } },                                                     // Shadow: Xal'atath
+            },
+            { 40938, 41015, 41017, 41019 } },
+        { CLASS_DEATH_KNIGHT, 245433, { 40714, 40715 },
+            {
+                { 250, { 40740 } },                                                     // Blood: Maw of the Damned
+                { 251, { 38990 } },                                                     // Frost: Blades of the Fallen Prince
+                { 252, { 40930, 40931, 40932, 40933, 40934, 40935 } },                  // Unholy: Apocalypse
+            },
+            { 39757, 39761, 39832 } },
+        { CLASS_SHAMAN, 245211, { 39746, 41335 },
+            {
+                { 262, { 43334, 43338, 39771 } },                                       // Elemental: The Fist of Ra-den
+                { 263, { 40224 } },                                                     // Enhancement: Doomhammer (42931-42937 have no quest giver)
+                { 264, { 43644, 43645, 40341 } },                                       // Restoration: Sharas'dal
+            },
+            { 40225, 40276, 41510 } },
+        { CLASS_MAGE, 245006, { 41035, 41036, 41085 },
+            {
+                { 62, { 42001, 42003, 42006, 42007, 42008, 42009, 42010, 42011 } },     // Arcane: Aluneth
+                { 63, { 40267, 40270, 11997 } },                                        // Fire: Felo'melorn
+                { 64, { 42452, 42455, 42476, 42477, 42479 } },                          // Frost: Ebonchill
+            },
+            { 41114, 41125, 41112, 41113, 41124, 41141 } },
+        { CLASS_WARLOCK, 245004, { 40716, 40729, 40684 },
+            {
+                { 265, { 40495, 40588, 40604, 40606, 40611, 40623, 40712 } },           // Affliction: Ulthalesh
+                { 266, { 42128, 42168, 42125 } },                                       // Demonology: Skull of the Man'ari
+                { 267, { 43100, 43153, 43254 } },                                       // Destruction: Scepter of Sargeras
+            },
+            { 40731, 40821, 40823 } },
+        { CLASS_MONK, 245098, { 12103, 40236, 40636 },
+            {
+                { 268, { 42762, 42766, 42767, 42768, 42957, 42868, 42765 } },           // Brewmaster: Fu Zan
+                { 269, { 40569, 40633, 40634, 40570 } },                                // Windwalker: Fists of the Heavens
+                { 270, { 41003 } },                                                     // Mistweaver: Sheilun
+            },
+            { 40698, 40793, 40795 } },
+        { CLASS_DRUID, 244734, { 40643, 41106, 40644, 40645, 40646 },
+            {
+                { 102, { 40783, 40784, 40785, 40834, 40835, 40837, 40838, 40900 } },    // Balance: Scythe of Elune
+                { 103, { 42428, 42439, 42440, 42430 } },                                // Feral: Fangs of Ashamane (42438 is a side quest of 42439)
+                { 104, { 41468, 41782, 41783, 41790, 41791, 41792, 40647, 41918 } },    // Guardian: Claws of Ursoc
+                { 105, { 40649, 41422, 41449, 41436, 41690, 41689 } },                  // Restoration: G'Hanir
+            },
+            { 41255, 40651, 41332 } },
+        { CLASS_DEMON_HUNTER, 250244, { 39047, 40816 },                                 // Kayn's side; Altruis' twins of these are left out
+            {
+                { 577, { 40819, 39051, 39247 } },                                       // Havoc: Twinblades of the Deceiver
+                { 581, { 41803, 41804, 41806, 41807, 41863 } },                         // Vengeance: Aldrachi Warblades
+            },
+            { 42869, 42872, 41221, 41037, 41062, 41064, 41067, 41069, 42666 } },
+    };
+
+    // the Horde's way to 39654, open to all races in the data (the Alliance has 42814 and 42815, by race)
+    std::set<uint32> const HordeOnly = { 41052, 38904 };
+
+    bool IsTrait(QuestObjective const* objective)
+    {
+        return objective->Type == QUEST_OBJECTIVE_COMPLETE_CRITERIA_TREE && TraitCriteria.count(objective->ObjectID);
+    }
+
+    ClassRoute const* RouteOf(uint8 cls)
+    {
+        for (ClassRoute const& route : Routes)
+            if (route.Class == cls)
+                return &route;
+        return nullptr;
+    }
+
+    // the server's own quest text is empty in this database, the names are in the locale table
+    std::string Title(Quest const* quest)
+    {
+        if (quest->LogTitle.empty())
+            if (QuestTemplateLocale const* locale = sQuestDataStore->GetQuestLocale(quest->GetQuestId()))
+                if (locale->LogTitle.size() > LOCALE_enUS)
+                    return locale->LogTitle[LOCALE_enUS];
+        return quest->LogTitle;
+    }
 
     enum class PlaceKind { Creature, Object, Event };
 
@@ -130,10 +246,14 @@ namespace
 
     RouteIndex BuildRouteIndex()
     {
-        std::set<uint32> quests(DruidIntro.begin(), DruidIntro.end());
-        quests.insert(DruidHall.begin(), DruidHall.end());
-        for (Route const& route : DruidRoutes)
-            quests.insert(route.Quests.begin(), route.Quests.end());
+        std::set<uint32> quests;
+        for (ClassRoute const& cls : Routes)
+        {
+            quests.insert(cls.Intro.begin(), cls.Intro.end());
+            for (Route const& route : cls.Specs)
+                quests.insert(route.Quests.begin(), route.Quests.end());
+            quests.insert(cls.Hall.begin(), cls.Hall.end());
+        }
         std::set<int32> wanted;
         for (uint32 questId : quests)
             if (Quest const* quest = sQuestDataStore->GetQuestTemplate(questId))
@@ -194,21 +314,20 @@ namespace
     }
 }
 
-bool HasArtifactRoute(uint32 specId)
-{
-    return std::any_of(DruidRoutes.begin(), DruidRoutes.end(), [specId](Route const& route) { return route.Spec == specId; });
-}
-
 class ArtifactBotAI : public QuestBotAI
 {
 public:
     ArtifactBotAI(Player* bot, ObjectGuid gmGuid, uint32 specId) : QuestBotAI(bot, gmGuid, bot->getLevel()), _spec(specId)
     {
-        _route = DruidIntro;
-        for (Route const& route : DruidRoutes)
+        ClassRoute const* cls = RouteOf(bot->getClass());
+        if (!cls)
+            return;
+        _forge = cls->Forge;
+        _route = cls->Intro;
+        for (Route const& route : cls->Specs)
             if (route.Spec == specId)
                 _route.insert(_route.end(), route.Quests.begin(), route.Quests.end());
-        _route.insert(_route.end(), DruidHall.begin(), DruidHall.end());
+        _route.insert(_route.end(), cls->Hall.begin(), cls->Hall.end());
     }
 
     void UpdateAI(uint32 diff) override;
@@ -240,7 +359,8 @@ private:
     bool VisitPlaces(uint32 waitMs);    // false: every place seen, start over
     Move GoTo(Place const& place, float dist);
 
-    std::vector<Place> const& Spawns(uint32 map);
+    static std::vector<Place> const& Spawns(uint32 map, uint8 spawnMode);
+    std::vector<Place> const& Spawns(uint32 map) const { return Spawns(map, map == me->GetMapId() ? me->GetMap()->GetSpawnMode() : 0); }
     std::vector<Place> PlacesOf(std::set<uint32> const& creatures, std::set<uint32> const& objects, std::set<uint32> const& events = {});
     bool InScenarioMap() const { return me->GetMap()->IsDungeon(); }
     bool ExploreInstance() const        // else leave it: the open objective is somewhere else
@@ -253,6 +373,7 @@ private:
     void Wait(uint32 ms) { _waitMs = std::max(_waitMs, ms); }
 
     uint32 _spec;
+    uint32 _forge = 0;
     std::vector<uint32> _route;
     uint32 _routeIndex = 0;
     std::string _assists;               // how the current quest was helped
@@ -264,7 +385,6 @@ private:
     uint32 _scenarioStep = 0;
     std::vector<AreaTriggerEntry const*> _triggers;     // of the current map
     std::set<uint32> _inTriggers;
-    std::map<uint32, std::vector<Place>> _spawnsByMap;
     std::set<uint32> _visited;          // scenario spawns seen (index in the map's spawns)
     std::map<uint32, uint32> _scenes;   // scene instance -> when to end it (_runMs)
 
@@ -500,7 +620,8 @@ void ArtifactBotAI::NextQuest()
         ++_counts[RESULT_STUCK];
         return;
     }
-    if (me->GetQuestStatus(questId) == QUEST_STATUS_REWARDED)
+    if (me->GetQuestStatus(questId) == QUEST_STATUS_REWARDED || !me->SatisfyQuestRace(quest, false)
+        || (me->GetTeam() == ALLIANCE && HordeOnly.count(questId)))
         return;
 
     _quest = quest;
@@ -516,7 +637,7 @@ void ArtifactBotAI::NextQuest()
     _objects = Entries(Index().ObjectStarters, questId);
     _places = PlacesOf(_creatures, _objects);
     _placeIndex = 0;
-    TC_LOG_INFO("server.questbot", "QUESTBOT event=pick bot=%s quest=%u \"%s\" status=%u givers=%u places=%u", _name.c_str(), questId, quest->LogTitle.c_str(),
+    TC_LOG_INFO("server.questbot", "QUESTBOT event=pick bot=%s quest=%u \"%s\" status=%u givers=%u places=%u", _name.c_str(), questId, Title(quest).c_str(),
         uint32(me->GetQuestStatus(questId)), uint32(_creatures.size() + _objects.size()), uint32(_places.size()));
 }
 
@@ -526,6 +647,13 @@ void ArtifactBotAI::TakeFromGiver()
     {
         _step = Step::Objective;
         _objectiveMs = 0;
+        return;
+    }
+
+    // offered in a window without an NPC when the quest before it was turned in
+    if (me->GetPopupQuestId() == QuestId() && AcceptFrom(me))
+    {
+        TC_LOG_INFO("server.questbot", "QUESTBOT event=accept bot=%s quest=%u giver=popup", _name.c_str(), QuestId());
         return;
     }
 
@@ -642,7 +770,7 @@ void ArtifactBotAI::WorkQuest()
         FindSources(open);
     }
 
-    if (QuestId() == ForgeQuest)
+    if (IsTrait(&_quest->GetObjectives()[OpenObjective()]))
     {
         UseForge();
         return;
@@ -734,7 +862,7 @@ void ArtifactBotAI::Stuck(std::string const& why)
 void ArtifactBotAI::QuestDone(char const* result)
 {
     bool done = std::string(result) == "DONE" && _assists.empty();
-    TC_LOG_INFO("server.questbot", "QUESTBOT quest=%u \"%s\" result=%s time=%u level=%u bot=%s detail=%s", QuestId(), _quest->LogTitle.c_str(),
+    TC_LOG_INFO("server.questbot", "QUESTBOT quest=%u \"%s\" result=%s time=%u level=%u bot=%s detail=%s", QuestId(), Title(_quest).c_str(),
         done || std::string(result) != "DONE" ? result : "ASSISTED", _questMs / IN_MILLISECONDS, me->getLevel(), _name.c_str(), _assists.empty() ? "-" : _assists.c_str());
     ++_counts[done ? RESULT_DONE : RESULT_STUCK];
     _quest = nullptr;
@@ -801,8 +929,8 @@ void ArtifactBotAI::FindSources(std::vector<QuestObjective const*> const& open)
                 break;
         }
 
-    if (QuestId() == ForgeQuest)
-        _objects.insert(DruidForge);
+    if (std::any_of(open.begin(), open.end(), IsTrait))
+        _objects.insert(_forge);
 
     std::set<uint32> seen;
     for (uint32 map : WorldMaps)
@@ -1084,15 +1212,19 @@ QuestBotAI::Move ArtifactBotAI::GoTo(Place const& place, float dist)
     return Move::Moving;
 }
 
-// the spawns of a map, in memory (no world DB query on the map thread, like QuestBotAI::Start)
-std::vector<Place> const& ArtifactBotAI::Spawns(uint32 map)
+// the spawns of a map, in memory (no world DB query on the map thread, like QuestBotAI::Start). Read once and shared by
+// all artifact bots: with every class at it, a list per bot would cost hundreds of MB
+std::vector<Place> const& ArtifactBotAI::Spawns(uint32 map, uint8 spawnMode)
 {
-    auto known = _spawnsByMap.find(map);
-    if (known != _spawnsByMap.end())
-        return known->second;
+    static std::mutex lock;             // bots on other maps can run on other threads
+    static std::map<std::pair<uint32, uint8>, std::vector<Place>> known;
+    std::lock_guard<std::mutex> guard(lock);
+    auto added = known.emplace(std::make_pair(map, spawnMode), std::vector<Place>());
+    std::vector<Place>& spawns = added.first->second;       // stays in place: a std::map
+    if (!added.second)
+        return spawns;
 
-    std::vector<Place>& spawns = _spawnsByMap[map];
-    CellObjectGuidsMap const* cells = sObjectMgr->GetMapObjectGuids(uint16(map), map == me->GetMapId() ? me->GetMap()->GetSpawnMode() : 0);
+    CellObjectGuidsMap const* cells = sObjectMgr->GetMapObjectGuids(uint16(map), spawnMode);
     if (!cells)
         return spawns;
     for (auto const& cell : *cells)

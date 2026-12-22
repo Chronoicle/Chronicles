@@ -1576,31 +1576,43 @@ std::string PartyBotMgr::StartQuestTest(Player* gm, std::string text)
 
 std::string PartyBotMgr::StartArtifactTest(Player* gm, std::string const& text)
 {
-    std::string const usage = "Usage: .partybot artifacttest druid [balance | feral | guardian | restoration]   without a spec: all four";
-    std::string className = sChrClassesStore.AssertEntry(CLASS_DRUID)->Name->Str[DEFAULT_LOCALE];   // the only class with routes
-    if (!boost::istarts_with(text, className) || (text.size() > className.size() && text[className.size()] != ' '))
-        return usage;
+    // the class name starts the text (death knight, demon hunter have a space), the spec is the rest
+    ChrClassesEntry const* classEntry = nullptr;
+    std::string className, specName;
+    for (uint32 cls = 1; cls < MAX_CLASSES && !classEntry; ++cls)
+        if (ChrClassesEntry const* entry = sChrClassesStore.LookupEntry(cls))
+        {
+            className = entry->Name->Str[DEFAULT_LOCALE];
+            if (boost::istarts_with(text, className) && (text.size() == className.size() || text[className.size()] == ' '))
+            {
+                classEntry = entry;
+                specName = text.size() > className.size() ? text.substr(className.size() + 1) : "";
+            }
+        }
 
     std::vector<uint32> specs;
-    if (text.size() > className.size() + 1)
-    {
-        ChrSpecializationEntry const* spec = FindSpec(className, text.substr(className.size() + 1));
-        if (!spec || !HasArtifactRoute(spec->ID))
-            return usage;
-        specs.push_back(spec->ID);
-    }
-    else
+    std::string specNames;
+    if (classEntry)
         for (uint32 i = 0; i < MAX_SPECIALIZATIONS; ++i)
-            if (ChrSpecializationEntry const* spec = sDB2Manager.GetChrSpecializationByIndex(CLASS_DRUID, i))
-                if (HasArtifactRoute(spec->ID))
+            if (ChrSpecializationEntry const* spec = sDB2Manager.GetChrSpecializationByIndex(classEntry->ID, i))
+            {
+                std::string name = spec->Name->Str[DEFAULT_LOCALE];
+                specNames += (specNames.empty() ? "" : ", ") + name;
+                if (specName.empty() || boost::iequals(name, specName))
                     specs.push_back(spec->ID);
+            }
+    if (specs.empty())
+        return classEntry ? className + " has no spec '" + specName + "'. Its specs: " + specNames + "."
+            : "Usage: .partybot artifacttest <class> [spec]   e.g. .partybot artifacttest druid, .partybot artifacttest hunter beast mastery\n"
+            "Without a spec: one bot for each spec of the class.";
 
+    uint8 cls = classEntry->ID;
     uint8 const level = 110;
     uint32 started = 0;
     std::string error;
     for (uint32 spec : specs)
     {
-        error = StartQuestTestBot(gm, BotRace(CLASS_DRUID, gm->GetTeam() == ALLIANCE), CLASS_DRUID, level, level, spec);
+        error = StartQuestTestBot(gm, BotRace(cls, gm->GetTeam() == ALLIANCE), cls, level, level, spec);
         if (!error.empty())
             break;
         ++started;
