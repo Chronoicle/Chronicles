@@ -1191,7 +1191,7 @@ public:
             return false;
 
         if (Creature* boss = target->ToCreature())
-            if (boss->GetAI()->GetData(A_HYDRA))
+            if (boss->GetAI()->GetData(A_TARTAR))
                 return true;
 
         return false;
