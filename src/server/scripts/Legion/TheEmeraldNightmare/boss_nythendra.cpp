@@ -112,6 +112,12 @@ struct boss_nythendra : public BossAI
             Intro();
         else
             me->SetReactState(REACT_AGGRESSIVE);
+    }
+
+    void EnterCombat(Unit* /*who*/) override
+    {
+        Talk(SAY_AGGRO);
+        _EnterCombat();
 
         uint8 playerCount = me->GetMap()->GetPlayersCountExceptGMs();
         if (playerCount < 15)
@@ -120,12 +126,6 @@ struct boss_nythendra : public BossAI
             swarmCount = 2;
         else
             swarmCount = 3;
-    }
-
-    void EnterCombat(Unit* /*who*/) override
-    {
-        Talk(SAY_AGGRO);
-        _EnterCombat();
 
         events.RescheduleEvent(EVENT_CHECK_POWER, 5000);
         events.RescheduleEvent(EVENT_ALLOW_ROT_CAST, 1000);
