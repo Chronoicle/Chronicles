@@ -697,14 +697,16 @@ struct boss_elisande : BossAI
                         ++singularityCount; // before the cast, SpellHitTarget uses it
                         DoCast(SPELL_SPANNING_SINGULARITY_FILTER);
                     }
-                    else if (singularityCount < singularityPos.size())
+                    else
                     {
                         if (IsMythicRaid() && singularityCount < echoGuidVector[0].size())
                             if (auto echo = Creature::GetCreature(*me, echoGuidVector[0][singularityCount]))
                                 echo->GetAI()->DoAction(ACTION_1);
 
-                        for (auto pos : singularityPos[singularityCount])
-                            me->CastSpell(pos, GetSingularitySpellId(), false);
+                        auto positions = singularityPos.find(singularityCount); // missing when that cast hit nobody
+                        if (positions != singularityPos.end())
+                            for (auto const& pos : positions->second)
+                                me->CastSpell(pos, GetSingularitySpellId(), false);
                         ++singularityCount;
                     }
                     singularityTimeList.pop_front();
