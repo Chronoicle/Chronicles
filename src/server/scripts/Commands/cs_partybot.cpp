@@ -5,6 +5,8 @@
  * .partybot list                your bots
  * .partybot questtest <class> [race] [max level] | random [race] [count] [max level] | stop   a fresh level-1 bot plays its starting zone's quests and logs
  *                               each quest's result (QUESTBOT lines in Server.log, game/PartyBot/QuestBot.cpp)
+ * .partybot artifacttest <class> [spec] | stop   fresh level-110 bots play the class hall intro and their artifact questline
+ *                               (QUESTBOT lines, game/PartyBot/ArtifactBot.cpp, #430)
  * .partybot dungeontest <dungeon id | name | random> [level] | stop   five bots (tank, healer, 3 DPS) queue through the
  *                               Dungeon Finder and clear dungeons, then the next random one (DUNGEONBOT lines, #140)
  * Staff only while the bots are being built (#65).
@@ -34,6 +36,7 @@ public:
             { "remove", SEC_GAMEMASTER, false, &HandleRemoveCommand, "" },
             { "list",   SEC_GAMEMASTER, false, &HandleListCommand,   "" },
             { "questtest", SEC_GAMEMASTER, false, &HandleQuestTestCommand, "" },
+            { "artifacttest", SEC_GAMEMASTER, false, &HandleArtifactTestCommand, "" },
             { "dungeontest", SEC_GAMEMASTER, false, &HandleDungeonTestCommand, "" },
         };
         static std::vector<ChatCommand> commandTable =
@@ -181,6 +184,18 @@ public:
         }
         handler->PSendSysMessage("Started %u of %u quest-test bots. Results: QUESTBOT lines in Server.log; .partybot questtest stop ends them.%s%s",
             started, count, error.empty() ? "" : " Stopped: ", error.c_str());
+        return true;
+    }
+
+    static bool HandleArtifactTestCommand(ChatHandler* handler, char const* args)
+    {
+        std::string text = args ? args : "";
+        if (boost::iequals(text, "stop"))
+        {
+            handler->SendSysMessage(sPartyBotMgr->StopQuestTests() ? "Quest and artifact tests stopped." : "No quest or artifact test is running.");
+            return true;
+        }
+        handler->SendSysMessage(sPartyBotMgr->StartArtifactTest(handler->GetSession()->GetPlayer(), text).c_str());
         return true;
     }
 

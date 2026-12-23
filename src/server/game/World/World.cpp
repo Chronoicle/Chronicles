@@ -80,6 +80,7 @@
 #include "ObjectMgr.h"
 #include "Opcodes.h"
 #include "OutdoorPvPMgr.h"
+#include "PartyBot.h"
 #include "PetBattleSystem.h"
 #include "Player.h"
 #include "PlayerDump.h"
@@ -2184,6 +2185,9 @@ void World::SetInitialWorldSettings()
 
     ///- Initilize static helper structures
     AIRegistry::Initialize();
+
+    TC_LOG_INFO("server.loading", "Loading artifact bot data...");
+    LoadArtifactBotData();                                  // must be after LoadSmartAIFromDB() and before any map runs
 
     ///- Initialize MapManager
     TC_LOG_INFO("server.loading", "Starting Map System");

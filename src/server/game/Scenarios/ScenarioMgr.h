@@ -20,6 +20,7 @@
 
 #include "Common.h"
 #include "Scenario.h"
+#include <mutex>
 
 class Scenario;
 struct ScenarioStepEntry;
@@ -47,6 +48,7 @@ public:
     bool HasAffixesTeeming(uint16 CriteriaTreeID);
 
 private:
+    std::mutex _scenarioLock;                               // instances are created and removed on one thread and looked up on others
     ScenarioMap _scenarioStore;
 
     ScenarioStepsByScenarioMap m_stepMap;

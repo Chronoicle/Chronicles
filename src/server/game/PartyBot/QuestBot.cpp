@@ -17,7 +17,7 @@
  * and items and looting go through the client's packet handlers, so quest scripts fire as for a player. Runs in
  * Player::Update on the bot's map thread.
  */
-#include "PartyBot.h"
+#include "QuestBot.h"
 #include "CellImpl.h"
 #include "ConditionMgr.h"
 #include "DB2Stores.h"
@@ -41,7 +41,6 @@
 #include "SpellPackets.h"
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <iomanip>
 #include <sstream>
 
@@ -53,10 +52,7 @@ namespace
     uint32 const RunTimeoutMs       = 3 * HOUR * IN_MILLISECONDS;
     uint32 const MoveStuckMs        = 15 * IN_MILLISECONDS;             // walking without getting closer
     uint32 const TargetGiveUpMs     = 30 * IN_MILLISECONDS;             // a target taking no damage (evading, out of reach)
-    uint32 const IgnoreMs           = 60 * IN_MILLISECONDS;             // given-up targets, used objects, looted corpses
     float const SpawnRadius         = 1500.0f;                          // spawns indexed around the start (targets, enders)
-    float const SearchRange         = 50.0f;                            // live creatures and objects
-    float const InteractDist        = 4.0f;                             // center distance for quest givers, objects, loot
 
     // #138: below level 10 a character has its class's recommended spec (ChrSpecialization flag 0x40) without having
     // picked it, and that spec's party-bot rotation is made of level 10+ spells. These are the spells a level 1-9
@@ -97,8 +93,7 @@ namespace
                            { 190984, T::Damage, 0, 0 } } },     // Solar Wrath (1, Balance)
     };
 
-    enum Result { RESULT_DONE, RESULT_STUCK, RESULT_UNSUPPORTED, RESULT_NOT_OFFERED, MAX_RESULT };
-    char const* const ResultNames[MAX_RESULT] = { "DONE", "STUCK", "UNSUPPORTED", "NOT_OFFERED" };
+    char const* const ResultNames[] = { "DONE", "STUCK", "UNSUPPORTED", "NOT_OFFERED" };
 
     char const* TypeName(uint8 type)
     {
@@ -106,25 +101,6 @@ namespace
             "MIN_REPUTATION", "MAX_REPUTATION", "MONEY", "PLAYERKILLS", "AREATRIGGER", "PET_TRAINER_DEFEAT", "DEFEATBATTLEPET",
             "PET_BATTLE_VICTORIES", "CRITERIA_TREE", "TASK_IN_ZONE", "HAVE_CURRENCY", "OBTAIN_CURRENCY" };
         return type < sizeof(names) / sizeof(names[0]) ? names[type] : "UNKNOWN";
-    }
-
-    struct Spawn
-    {
-        uint32 Entry;
-        bool GO;
-        uint32 Zone;
-        Position Pos;
-    };
-
-    // the quests this creature or object spawn starts
-    std::vector<Quest const*> StartedBy(Spawn const& spawn)
-    {
-        QuestRelationBounds bounds = spawn.GO ? sQuestDataStore->GetGOQuestRelationBounds(spawn.Entry) : sQuestDataStore->GetCreatureQuestRelationBounds(spawn.Entry);
-        std::vector<Quest const*> quests;
-        for (auto itr = bounds.first; itr != bounds.second; ++itr)
-            if (Quest const* quest = sQuestDataStore->GetQuestTemplate(itr->second))
-                quests.push_back(quest);
-        return quests;
     }
 
     // the nearest creature / object in range that the bot sees and the predicate accepts (the searcher keeps the last match)
@@ -147,89 +123,15 @@ namespace
     };
 }
 
-class QuestBotAI : public PartyBotAI
+std::vector<Quest const*> QuestBotAI::StartedBy(Spawn const& spawn)
 {
-public:
-    QuestBotAI(Player* bot, ObjectGuid gmGuid, uint8 maxLevel) : PartyBotAI(bot, gmGuid, 0), _maxLevel(maxLevel), _name(bot->GetName()) { }
-    ~QuestBotAI() override;
-
-    void UpdateAI(uint32 diff) override;
-
-private:
-    enum class Step { Start, Pick, Giver, Objective, Ender };
-    enum class Move { Arrived, Moving, Failed };
-
-    void Start();
-    void Pick();
-    void TakeQuest(Quest const* quest, Spawn const* giver);
-    void GoToGiver();
-    void WorkObjective();
-    bool SetupObjective(QuestObjective const& objective);
-    void Hunt(QuestObjective const& objective);
-    void TurnIn();
-    void EndQuest(Result result, std::string const& detail);
-    void Finish(std::string const& reason);
-    std::string State() const;
-    std::string WhyNotTaken(Quest const* quest, std::string const& runEnd);
-    bool ForOtherCharacter(Quest const* quest, uint8 depth);
-
-    Move MoveTo(Position const& pos, float dist);
-    std::string MoveFailed() const { return _noPath ? "no path to the " : "not getting closer for 15 s to the "; }
-    void Fight(Unit* target);
-    bool CastStarter(Unit* target);     // target null: out of combat
-    bool CanPay(SpellInfo const* info) const;
-    void CastFailed(uint32 spell, SpellCastResult result);
-    void UseObject(GameObject* go);
-    Item* QuestItem(SpellInfo const*& spell) const;
-    bool UseItem(WorldObject* target);
-    void TakeQuestLoot(ObjectGuid guid, Loot* loot);
-    uint32 RewardChoice() const;
-    bool IsObjectiveItem(uint32 itemId) const;
-    Creature* NearestCreature(std::function<bool(Creature*)> const& pred, float range = SearchRange) const;
-    GameObject* NearestObject(std::function<bool(GameObject*)> const& pred, float range = SearchRange) const;
-    bool Ignored(ObjectGuid guid) const { auto itr = _ignore.find(guid); return itr != _ignore.end() && itr->second > _runMs; }
-    void Ignore(ObjectGuid guid) { _ignore[guid] = _runMs + IgnoreMs; }
-    uint32 QuestId() const { return _quest ? _quest->GetQuestId() : 0; }
-
-    uint8 _maxLevel;
-    std::string _name;
-    bool _finished = false;
-    Step _step = Step::Start;
-    uint32 _elapsed = 0;
-    uint32 _tick = 0;
-    uint32 _runMs = 0;
-    uint32 _questMs = 0;
-    uint32 _objectiveMs = 0;            // since the last objective progress
-    uint32 _startZone = 0;
-    uint32 _startMap = 0;
-    Position _startPos;
-    std::vector<Spawn> _spawns;        // creatures and objects around the start (world DB, read once)
-    std::set<uint32> _tried;            // quests with a result: one try each
-    uint32 _counts[MAX_RESULT] = { };
-    std::map<ObjectGuid, uint32> _ignore;   // guid -> until (_runMs)
-
-    // the current quest
-    Quest const* _quest = nullptr;
-    Spawn _giver = { };
-    int32 _objective = -1;              // index in the quest's objectives
-    int32 _progress = 0;                // sum of the objective counters
-    std::set<uint32> _killEntries;      // creatures to kill for the objective
-    std::set<uint32> _useEntries;       // objects to use / open for the objective
-    std::set<uint32> _itemEntries;      // creatures to use the quest item on (its spell's target conditions)
-    std::vector<Position> _points;      // where to look when nothing is in range
-    uint32 _pointIndex = 0;
-    uint8 _turnInTries = 0;
-
-    Position _moveDest;
-    float _moveBest = 0.0f;
-    uint32 _moveMs = 0;
-    bool _noPath = false;                   // the last failed MoveTo: no navmesh path (else not getting closer for 15 s)
-    ObjectGuid _fightGuid;
-    uint64 _fightHealth = 0;
-    uint32 _fightMs = 0;
-    bool _resting = false;
-    std::map<uint32, uint32> _castFails;    // spell -> failures that are not the moment's (range, power, cooldown)
-};
+    QuestRelationBounds bounds = spawn.GO ? sQuestDataStore->GetGOQuestRelationBounds(spawn.Entry) : sQuestDataStore->GetCreatureQuestRelationBounds(spawn.Entry);
+    std::vector<Quest const*> quests;
+    for (auto itr = bounds.first; itr != bounds.second; ++itr)
+        if (Quest const* quest = sQuestDataStore->GetQuestTemplate(itr->second))
+            quests.push_back(quest);
+    return quests;
+}
 
 PlayerAI* NewQuestBotAI(Player* bot, ObjectGuid gmGuid, uint8 maxLevel)
 {
@@ -245,16 +147,23 @@ QuestBotAI::~QuestBotAI()
             _name.c_str(), _runMs / IN_MILLISECONDS, QuestId(), _counts[RESULT_DONE], _counts[RESULT_STUCK], _counts[RESULT_UNSUPPORTED], _counts[RESULT_NOT_OFFERED]);
 }
 
-void QuestBotAI::UpdateAI(uint32 diff)
+bool QuestBotAI::Tick(uint32 diff)
 {
     _elapsed += diff;
     if (_finished || _elapsed < TickMs)
-        return;
+        return false;
     _tick = _elapsed;
     _elapsed = 0;
     _runMs += _tick;
     _questMs += _tick;
     _objectiveMs += _tick;
+    return true;
+}
+
+void QuestBotAI::UpdateAI(uint32 diff)
+{
+    if (!Tick(diff))
+        return;
 
     if (!me->IsInWorld() || me->IsBeingTeleported() || me->IsNonMeleeSpellCast(false))
         return;
@@ -292,54 +201,8 @@ void QuestBotAI::UpdateAI(uint32 diff)
         return;
     }
 
-    // fight: the current target, else the nearest attacker
-    Unit* target = me->getVictim();
-    if (target && (!target->IsAlive() || !me->IsValidAttackTarget(target) || Ignored(target->GetGUID())))
-    {
-        me->AttackStop();
-        target = nullptr;
-    }
-    if (!target)
-        for (Unit* attacker : *me->getAttackers())
-            if (attacker->IsAlive() && me->IsValidAttackTarget(attacker) && !Ignored(attacker->GetGUID())
-                && (!target || me->GetDistance(attacker) < me->GetDistance(target)))
-                target = attacker;
-    if (target)
-    {
-        Fight(target);
+    if (FightOrLoot())
         return;
-    }
-
-    // out of combat: summon the pet and heal itself below 80% (CastStarter), rest below 40% health, mana users below
-    // 60% health or 30% mana, up to 90% health and 80% mana (no food, the out-of-combat regeneration)
-    if (!me->isInCombat())
-    {
-        if (CastStarter(nullptr))
-            return;
-        bool mana = me->GetMaxPower(POWER_MANA) > 0;
-        if (me->GetHealthPct() < (_resting ? 90.0f : mana ? 60.0f : 40.0f) || (mana && me->GetPowerPct(POWER_MANA) < (_resting ? 80.0f : 30.0f)))
-        {
-            _resting = true;
-            StandStill();
-            return;
-        }
-    }
-    _resting = false;
-
-    // the quest items of the bot's kills
-    if (Creature* corpse = NearestCreature([this](Creature* creature) { return !creature->IsAlive() && !Ignored(creature->GetGUID()) && creature->loot.hasItemFor(me); }, LOOT_DISTANCE))
-    {
-        Move move = MoveTo(corpse->GetPosition(), InteractDist);
-        if (move == Move::Moving)
-            return;
-        if (move == Move::Arrived)
-        {
-            me->SendLoot(corpse->GetGUID(), LOOT_CORPSE);
-            TakeQuestLoot(corpse->GetGUID(), &corpse->loot);
-        }
-        Ignore(corpse->GetGUID());
-        return;
-    }
 
     switch (_step)
     {
@@ -349,6 +212,60 @@ void QuestBotAI::UpdateAI(uint32 diff)
         case Step::Ender:     TurnIn(); break;
         default: break;
     }
+}
+
+bool QuestBotAI::FightOrLoot()
+{
+    // fight: the current target, else the nearest attacker
+    Unit* target = me->getVictim();
+    if (target && (!target->IsAlive() || !me->IsValidAttackTarget(target) || !MayFight(target) || Ignored(target->GetGUID())))
+    {
+        me->AttackStop();
+        target = nullptr;
+    }
+    if (!target)
+        for (Unit* attacker : *me->getAttackers())
+            if (attacker->IsAlive() && me->IsValidAttackTarget(attacker) && MayFight(attacker) && !Ignored(attacker->GetGUID())
+                && (!target || me->GetDistance(attacker) < me->GetDistance(target)))
+                target = attacker;
+    if (target)
+    {
+        Fight(target);
+        return true;
+    }
+
+    // out of combat: summon the pet and heal itself below 80% (CastStarter), rest below 40% health, mana users below
+    // 60% health or 30% mana, up to 90% health and 80% mana (no food, the out-of-combat regeneration)
+    if (!me->isInCombat())
+    {
+        if (CastStarter(nullptr))
+            return true;
+        bool mana = me->GetMaxPower(POWER_MANA) > 0;
+        if (me->GetHealthPct() < (_resting ? 90.0f : mana ? 60.0f : 40.0f) || (mana && me->GetPowerPct(POWER_MANA) < (_resting ? 80.0f : 30.0f)))
+        {
+            _resting = true;
+            StandStill();
+            return true;
+        }
+    }
+    _resting = false;
+
+    // the quest items of the bot's kills
+    if (Creature* corpse = NearestCreature([this](Creature* creature) { return !creature->IsAlive() && !Ignored(creature->GetGUID()) && creature->loot.hasItemFor(me); }, LOOT_DISTANCE))
+    {
+        Move move = MoveTo(corpse->GetPosition(), InteractDist);
+        if (move == Move::Moving)
+            return true;
+        if (move == Move::Arrived)
+        {
+            me->SendLoot(corpse->GetGUID(), LOOT_CORPSE);
+            TakeQuestLoot(corpse->GetGUID(), &corpse->loot);
+        }
+        Ignore(corpse->GetGUID());
+        return true;
+    }
+
+    return false;
 }
 
 // index the creature and object spawns around the start, then pick the first quest. In memory, from the per-cell spawn
@@ -447,6 +364,16 @@ void QuestBotAI::TakeQuest(Quest const* quest, Spawn const* giver)
         TC_LOG_INFO("server.questbot", "QUESTBOT event=pick bot=%s quest=%u \"%s\" giver=questlog", _name.c_str(), quest->GetQuestId(), quest->LogTitle.c_str());
 }
 
+bool QuestBotAI::AcceptFrom(WorldObject* giver)
+{
+    WorldPacket data(CMSG_QUEST_GIVER_ACCEPT_QUEST);
+    WorldPackets::Quest::QuestGiverAcceptQuest packet(std::move(data));
+    packet.QuestGiverGUID = giver->GetGUID();
+    packet.QuestID = _quest->GetQuestId();
+    me->GetSession()->HandleQuestGiverAcceptQuest(packet);
+    return me->GetQuestStatus(_quest->GetQuestId()) != QUEST_STATUS_NONE;
+}
+
 void QuestBotAI::GoToGiver()
 {
     uint32 entry = _giver.Entry;
@@ -472,13 +399,7 @@ void QuestBotAI::GoToGiver()
     if (move != Move::Arrived)
         return;
 
-    WorldPacket data(CMSG_QUEST_GIVER_ACCEPT_QUEST);
-    WorldPackets::Quest::QuestGiverAcceptQuest packet(std::move(data));
-    packet.QuestGiverGUID = giver->GetGUID();
-    packet.QuestID = _quest->GetQuestId();
-    me->GetSession()->HandleQuestGiverAcceptQuest(packet);
-
-    if (me->GetQuestStatus(_quest->GetQuestId()) == QUEST_STATUS_NONE)
+    if (!AcceptFrom(giver))
     {
         EndQuest(RESULT_NOT_OFFERED, me->CanInteractWithQuestGiver(giver) ? "the quest giver " + std::to_string(entry) + " refused the quest"
             : "the quest giver " + std::to_string(entry) + " cannot be talked to (npc flag, faction or distance)");
@@ -487,6 +408,33 @@ void QuestBotAI::GoToGiver()
 
     TC_LOG_INFO("server.questbot", "QUESTBOT event=accept bot=%s quest=%u giver=%u", _name.c_str(), _quest->GetQuestId(), entry);
     _step = Step::Objective;
+}
+
+// any counter going up is progress
+bool QuestBotAI::Progressed()
+{
+    int32 progress = 0;
+    for (QuestObjective const& obj : _quest->GetObjectives())
+        if (obj.StorageIndex >= 0)
+            progress += me->GetQuestObjectiveData(_quest, obj.StorageIndex);
+    if (progress <= _progress)
+        return false;
+
+    _progress = progress;
+    _objectiveMs = 0;
+    TC_LOG_INFO("server.questbot", "QUESTBOT event=progress bot=%s quest=%u %s", _name.c_str(), _quest->GetQuestId(), State().c_str());
+    return true;
+}
+
+// the first objective still open that the quest needs (the ones CanCompleteQuest checks)
+int32 QuestBotAI::OpenObjective() const
+{
+    QuestObjectives const& objectives = _quest->GetObjectives();
+    for (uint32 i = 0; i < objectives.size(); ++i)
+        if (!(objectives[i].Flags & (QUEST_OBJECTIVE_FLAG_OPTIONAL | QUEST_OBJECTIVE_FLAG_HIDE_ITEM_GAINS | QUEST_OBJECTIVE_FLAG_PART_OF_PROGRESS_BAR))
+            && !me->HasQuestObjectiveComplete(_quest, objectives[i]))
+            return int32(i);
+    return -1;
 }
 
 void QuestBotAI::WorkObjective()
@@ -505,26 +453,10 @@ void QuestBotAI::WorkObjective()
         return;
     }
 
-    // any counter going up is progress
-    int32 progress = 0;
-    for (QuestObjective const& obj : _quest->GetObjectives())
-        if (obj.StorageIndex >= 0)
-            progress += me->GetQuestObjectiveData(_quest, obj.StorageIndex);
-    if (progress > _progress)
-    {
-        _progress = progress;
-        _objectiveMs = 0;
-        TC_LOG_INFO("server.questbot", "QUESTBOT event=progress bot=%s quest=%u %s", _name.c_str(), _quest->GetQuestId(), State().c_str());
-    }
+    Progressed();
 
-    // the first objective still open that the quest needs (the ones CanCompleteQuest checks)
     QuestObjectives const& objectives = _quest->GetObjectives();
-    int32 index = -1;
-    for (uint32 i = 0; i < objectives.size() && index < 0; ++i)
-        if (!(objectives[i].Flags & (QUEST_OBJECTIVE_FLAG_OPTIONAL | QUEST_OBJECTIVE_FLAG_HIDE_ITEM_GAINS | QUEST_OBJECTIVE_FLAG_PART_OF_PROGRESS_BAR))
-            && !me->HasQuestObjectiveComplete(_quest, objectives[i]))
-            index = int32(i);
-
+    int32 index = OpenObjective();
     if (index < 0)
     {
         // every objective done, the quest not complete: it waits for something the bot does not do (event, script)
@@ -687,6 +619,23 @@ void QuestBotAI::Hunt(QuestObjective const& objective)
         _pointIndex = (_pointIndex + 1) % _points.size();
 }
 
+void QuestBotAI::RequestReward(Object* ender)
+{
+    uint32 questId = _quest->GetQuestId();
+    WorldPacket requestData(CMSG_QUEST_GIVER_REQUEST_REWARD);
+    WorldPackets::Quest::QuestGiverRequestReward request(std::move(requestData));
+    request.QuestGiverGUID = ender->GetGUID();
+    request.QuestID = questId;
+    me->GetSession()->HandleQuestGiverRequestReward(request);
+
+    WorldPacket chooseData(CMSG_QUEST_GIVER_CHOOSE_REWARD);
+    WorldPackets::Quest::QuestGiverChooseReward choose(std::move(chooseData));
+    choose.QuestGiverGUID = ender->GetGUID();
+    choose.QuestID = questId;
+    choose.ItemChoiceID = int32(RewardChoice());
+    me->GetSession()->HandleQuestGiverChooseReward(choose);
+}
+
 void QuestBotAI::TurnIn()
 {
     uint32 questId = _quest->GetQuestId();
@@ -731,18 +680,7 @@ void QuestBotAI::TurnIn()
         ender = found;
     }
 
-    WorldPacket requestData(CMSG_QUEST_GIVER_REQUEST_REWARD);
-    WorldPackets::Quest::QuestGiverRequestReward request(std::move(requestData));
-    request.QuestGiverGUID = ender->GetGUID();
-    request.QuestID = questId;
-    me->GetSession()->HandleQuestGiverRequestReward(request);
-
-    WorldPacket chooseData(CMSG_QUEST_GIVER_CHOOSE_REWARD);
-    WorldPackets::Quest::QuestGiverChooseReward choose(std::move(chooseData));
-    choose.QuestGiverGUID = ender->GetGUID();
-    choose.QuestID = questId;
-    choose.ItemChoiceID = int32(RewardChoice());
-    me->GetSession()->HandleQuestGiverChooseReward(choose);
+    RequestReward(ender);
 
     if (me->GetQuestStatus(questId) != QUEST_STATUS_COMPLETE)
         EndQuest(RESULT_DONE, "");
@@ -806,6 +744,11 @@ void QuestBotAI::Finish(std::string const& reason)
                         quest->LogTitle.c_str(), me->getLevel(), _name.c_str(), WhyNotTaken(quest, reason).c_str());
                 }
 
+    EndRun(reason);
+}
+
+void QuestBotAI::EndRun(std::string const& reason)
+{
     // only logged: a chat line to the GM from this map thread could hit a GM logging out (dev-check)
     TC_LOG_INFO("server.questbot", "QUESTBOT run=end bot=%s reason=%s time=%u level=%u done=%u stuck=%u unsupported=%u not_offered=%u", _name.c_str(),
         reason.c_str(), _runMs / IN_MILLISECONDS, me->getLevel(), _counts[RESULT_DONE], _counts[RESULT_STUCK], _counts[RESULT_UNSUPPORTED], _counts[RESULT_NOT_OFFERED]);
@@ -1055,8 +998,13 @@ void QuestBotAI::UseObject(GameObject* go)
         return;
 
     uint32 entry = go->GetEntry();
-    if (UseGameObject(me, go))
+    bool direct = false;
+    if (UseGameObject(me, go, &direct))
+    {
+        if (direct)
+            LootedDirectly(entry);
         TakeQuestLoot(go->GetGUID(), &go->loot);
+    }
     TC_LOG_INFO("server.questbot", "QUESTBOT event=use bot=%s quest=%u object=%u", _name.c_str(), QuestId(), entry);
 }
 
