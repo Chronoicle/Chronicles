@@ -1181,7 +1181,9 @@ public:
             return false;
         }
 
-        if (sDB2Manager.GetFactionParagon(factionEntry->ParagonFactionID))
+        // paragon reputation only counts on top of the normal cap
+        if (amount > 0 && target->GetReputationMgr().GetReputation(factionEntry) >= Reputation_Cap
+            && sDB2Manager.GetFactionParagon(factionEntry->ParagonFactionID))
             target->GetReputationMgr().ModifyParagonReputation(factionEntry, amount);
         else
             target->GetReputationMgr().ModifyReputation(factionEntry, amount);
